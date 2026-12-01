@@ -9,6 +9,7 @@ import themesJSON from "../../../../themes/themelist.json";
 import { useEditorSettings } from "src/utils/hooks/useEditorSettings";
 import { useCFStore } from "src/zustand/useCFStore";
 import { initVimMode } from "monaco-vim";
+import { registerCodeSnippets } from "src/utils/codeSnippets";
 
 const editorStyle: React.CSSProperties = {
   height: "250px",
@@ -45,6 +46,7 @@ const CodeEditor = ({
       }
 
       if (editorRef.current && !monacoInstanceRef.current) {
+        registerCodeSnippets();
         const editorSettings: EditorSettingsTypes = getEditorSettings();
         monacoInstanceRef.current = monaco.editor.create(editorRef.current, {
           language: language,
@@ -60,6 +62,8 @@ const CodeEditor = ({
           lineNumbers: editorSettings.lineNumbers,
           suggestOnTriggerCharacters: editorSettings.autoSuggestions,
           quickSuggestions: editorSettings.autoSuggestions,
+          snippetSuggestions: "top",
+          tabCompletion: editorSettings.autoSuggestions ? "on" : "off",
           cursorSmoothCaretAnimation: editorSettings.cursorSmoothCaretAnimation,
           cursorStyle: editorSettings.cursorStyle || "line",
         });
