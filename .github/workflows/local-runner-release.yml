@@ -1,0 +1,49 @@
+name: Build Local Runner Binaries
+
+on:
+  push:
+    tags:
+      - "local-runner-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies & run tests
+        working-directory: local-runner
+        run: |
+          bun install
+          bun run typecheck
+          bun run test
+
+      - name: Compile standalone binaries
+        working-directory: local-runner
+        run: |
+          mkdir -p release
+          bun build src/index.ts --compile --target=bun-windows-x64 --outfile release/cf-local-runner-win-x64.exe
+          bun build src/index.ts --compile --target=bun-darwin-arm64 --outfile release/cf-local-runner-macos-arm64
+          bun build src/index.ts --compile --target=bun-darwin-x64 --outfile release/cf-local-runner-macos-x64
+          bun build src/index.ts --compile --target=bun-linux-x64 --outfile release/cf-local-runner-linux-x64
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cf-local-runner-binaries
+          path: local-runner/release/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/local-runner-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" local-runner/release/* --generate-notes --title "Local Runner ${{ github.ref_name }}"

@@ -10,6 +10,7 @@
 * [Overview](#overview)
 * [Features](#features)
 * [How to get API Key?](#how-to-get-api-key)
+* [Local Runner (No API Key Required)](#local-runner-no-api-key-required)
 * [Browser Compatibility](#browser-compatibility)
 * [Local Setup for Developers](#local-setup-for-developers)
 * [How to Contribute?](#how-to-contribute)
@@ -209,6 +210,21 @@ This cross-browser compatibility ensures you can enjoy the enhanced Codeforces e
 7. Save the key to enable the run code feature
 
 🚀 You're all set! The code execution feature is now ready to use.
+
+---
+
+## Local Runner (No API Key Required)
+
+#### If you prefer running **C**, **C++**, or **Python** locally without a Judge0 API key, you can use the built-in background Local Runner:
+
+1. Open **API Settings** in Codeforces Lite and switch **Execution Backend** to **Local Runner**.
+2. Click **Grant Permission** to allow background execution (one-time browser prompt).
+3. Download the standalone executable for your OS from **GitHub Releases** (no Node.js or Python server required):
+   - **Windows:** Download `cf-local-runner-win-x64.exe` and double-click it once.
+   - **macOS / Linux:** Download `cf-local-runner-macos-*` or `cf-local-runner-linux-x64`, make it executable (`chmod +x`), and run it once.
+4. Click **Run** on any problem — Codeforces Lite will compile and execute your code automatically in the background.
+
+See [local-runner/README.md](local-runner/README.md) for developer build scripts, local testing flags, and uninstall instructions.
 
 ---
 
