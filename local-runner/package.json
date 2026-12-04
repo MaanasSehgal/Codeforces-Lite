@@ -1,0 +1,20 @@
+{
+  "name": "codeforces-lite-local-runner",
+  "version": "1.0.0",
+  "description": "TypeScript Native Messaging host for Codeforces-Lite local code execution",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node18 --format=cjs --outfile=dist/index.cjs && esbuild installer/install.ts --bundle --platform=node --target=node18 --format=cjs --outfile=dist/install.cjs",
+    "build:bin": "bun build src/index.ts --compile --outfile dist/cf-local-runner",
+    "build:win": "bun build src/index.ts --compile --target=bun-windows-x64 --outfile dist/cf-local-runner.exe",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.1"
+  }
+}
