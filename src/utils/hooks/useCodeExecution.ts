@@ -331,8 +331,9 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
                 result = await executeLocal(params, controller.signal);
 
                 if (
-                    result.errorMessage &&
-                    result.errorMessage.includes('Local runner is not reachable')
+                    result.errorCode === 'PERMISSION_DENIED' ||
+                    result.errorCode === 'HOST_NOT_FOUND' ||
+                    result.errorCode === 'HOST_FORBIDDEN'
                 ) {
                     setShowLocalRunnerAlert(true);
                     setIsRunning(false);
@@ -346,6 +347,11 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
                         tc.TimeAndMemory = { Time: '0', Memory: '0' };
                     });
                 } else {
+                    if (result.timedOut?.some(Boolean)) {
+                        testCases.ErrorMessage = 'Time Limit Exceeded';
+                    } else if (result.runtimeErrors?.some(Boolean)) {
+                        testCases.ErrorMessage = 'Runtime Error';
+                    }
                     result.outputs.forEach((out, i) => {
                         testCases.testCases[i].Output = out;
                         testCases.testCases[i].TimeAndMemory = {
@@ -372,10 +378,6 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
             }
 
             setIsRunning(false);
-            problemName;
-            problemUrl
-
-
         } catch (error: any) {
             setCatchError(error);
         }
