@@ -1,10 +1,11 @@
 import { TestCaseArray } from "../types/types";
+import { compareOutputs } from "./execution/compareOutputs";
 
 export const usageDataHelper = (language: string, testCases: TestCaseArray, userId: string) => {
 
     const isAllTestCasesPassed = () => {
         return testCases.testCases.length > 0 && testCases.testCases.every((testCase) =>
-            testCase.ExpectedOutput?.trim() === testCase.Output?.trim()
+            compareOutputs(testCase.Output, testCase.ExpectedOutput)
         )
     };
 

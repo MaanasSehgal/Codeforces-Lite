@@ -64,29 +64,21 @@ const LocalRunnerInstructions = () => (
     </p>
     <ol className="list-decimal list-inside space-y-2 text-gray-700 dark:text-darkText-400 leading-relaxed">
       <li>
-        Open <span className="text-black dark:text-white">API Settings</span>.
+        Open <span className="text-black dark:text-white">API Settings</span> and select{" "}
+        <span className="text-black dark:text-white">Local Runner</span>.
       </li>
       <li>
-        Enable{" "}
-        <span className="text-black dark:text-white">
-          Use Local Runner
-        </span>
-        .
+        Grant the one-time background runner permission.
       </li>
       <li>
-        Set the port number{" "}
-        <span className="text-black dark:text-white">(default: 5000)</span>.
+        Run the one-time installer for your OS (Windows / macOS / Linux).
       </li>
       <li>
-        Start the local server on your machine.
-      </li>
-      <li>
-        Click <span className="text-black dark:text-white">Run</span> again.
+        Click <span className="text-black dark:text-white">Run</span> — code executes automatically in the background.
       </li>
     </ol>
     <p className="mt-2 text-xs opacity-70">
-      Local Runner executes code on your own machine and does not require any
-      external API or internet access.
+      Local Runner executes C, C++, and Python on your own machine without any external API key.
     </p>
   </div>
 );

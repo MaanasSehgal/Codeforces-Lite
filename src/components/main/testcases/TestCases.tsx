@@ -5,6 +5,7 @@ import { useCFStore } from '../../../zustand/useCFStore';
 import { CircleX, Plus, Copy, Check, RotateCcw, Terminal, LoaderCircle } from 'lucide-react';
 import TestCaseNotAccess from './TestCaseNotAccess';
 import { browserAPI } from '../../../utils/browser/browserDetect';
+import { compareOutputs, compareOutputsDetailed } from '../../../utils/execution/compareOutputs';
 
 const TestCases = () => {
     const [selectedTab, setSelectedTab] = useState<number>(0);
@@ -31,25 +32,46 @@ const TestCases = () => {
     const isAllTestCasesPassed = () => {
         if (!testCases.testCases[selectedTab]?.Output) return false;
         return testCases.testCases.length > 0 && testCases.testCases.every((testCase) =>
-            testCase.ExpectedOutput?.trim() === testCase.Output?.trim()
+            compareOutputs(testCase.Output, testCase.ExpectedOutput)
         )
     };
 
     const getInputBorderColor = (testCase: TestCase) => {
         if (!testCase.Output) return 'border-gray-300 dark:border-gray-700';
-        return testCase.Output.trim() === testCase.ExpectedOutput.trim()
+        return compareOutputs(testCase.Output, testCase.ExpectedOutput)
             ? 'border-green-500 dark:border-green-500'
             : 'border-red-500 dark:border-red-500';
     };
 
     const getStatusMessage = () => {
+        const selectedCase = testCases.testCases[selectedTab];
+        const selectedComparison = selectedCase?.Output
+            ? compareOutputsDetailed(selectedCase.Output, selectedCase.ExpectedOutput)
+            : null;
+
         if (isAllTestCasesPassed()) {
+            const comparisons = testCases.testCases.map((tc) =>
+                compareOutputsDetailed(tc.Output, tc.ExpectedOutput)
+            );
+            const hasFloatTolerance = comparisons.some((c) => c.kind === 'float_tolerance');
+            const hasWhitespaceNorm = comparisons.some((c) => c.kind === 'whitespace');
+            const matchHint = hasFloatTolerance
+                ? 'within float tolerance'
+                : hasWhitespaceNorm
+                    ? 'whitespace normalized'
+                    : null;
+
             return (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                     <div className="text-base font-medium text-green-500">Accepted</div>
-                    {testCases.testCases[selectedTab]?.TimeAndMemory && (
+                    {matchHint && (
+                        <span className="text-[11px] px-1.5 py-0.5 rounded bg-green-500/15 text-green-600 dark:text-green-400">
+                            {matchHint}
+                        </span>
+                    )}
+                    {selectedCase?.TimeAndMemory && (
                         <div className="text-xs text-gray-500">
-                            Used: {testCases.testCases[selectedTab]?.TimeAndMemory?.Time}ms, {testCases.testCases[selectedTab]?.TimeAndMemory?.Memory}KB
+                            Used: {selectedCase?.TimeAndMemory?.Time}ms, {selectedCase?.TimeAndMemory?.Memory}KB
                         </div>
                     )}
                 </div>
@@ -67,13 +89,18 @@ const TestCases = () => {
                                                 testCases.ErrorMessage.includes('Internal Error') ? 'Internal Error' : 'Wrong Answer'}
                 </div>
             );
-        } else if (testCases.testCases[selectedTab]?.Output) {
+        } else if (selectedCase?.Output) {
             return (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                     <div className="text-base font-medium text-red-500">Wrong Answer</div>
-                    {testCases.testCases[selectedTab].TimeAndMemory && (
+                    {selectedComparison?.reason && (
+                        <span className="text-[11px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400">
+                            {selectedComparison.reason}
+                        </span>
+                    )}
+                    {selectedCase.TimeAndMemory && (
                         <div className="text-xs text-gray-500">
-                            Used: {testCases.testCases[selectedTab].TimeAndMemory?.Time}ms, {testCases.testCases[selectedTab].TimeAndMemory?.Memory}KB
+                            Used: {selectedCase.TimeAndMemory?.Time}ms, {selectedCase.TimeAndMemory?.Memory}KB
                         </div>
                     )}
                 </div>
@@ -91,7 +118,7 @@ const TestCases = () => {
 
         let borderStyle = 'border-transparent';
         if (testCases?.testCases?.[index]?.Output) {
-            borderStyle = testCases.testCases[index].Output.trim() === testCases.testCases[index].ExpectedOutput.trim()
+            borderStyle = compareOutputs(testCases.testCases[index].Output, testCases.testCases[index].ExpectedOutput)
                 ? 'border-green-500'
                 : 'border-red-500';
         }
@@ -258,7 +285,7 @@ const TestCases = () => {
                                 <div className="mt-4">
                                     <h2 className="text-base font-[600] pb-1 text-zinc-500">Output</h2>
                                     <div className="relative">
-                                        <div className={`p-2 rounded-md whitespace-pre-wrap ${testCases.testCases[selectedTab]?.Output.trim() === testCases.testCases[selectedTab].ExpectedOutput.trim()
+                                        <div className={`p-2 rounded-md whitespace-pre-wrap ${compareOutputs(testCases.testCases[selectedTab]?.Output, testCases.testCases[selectedTab].ExpectedOutput)
                                             ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
                                             : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
                                             }`}>

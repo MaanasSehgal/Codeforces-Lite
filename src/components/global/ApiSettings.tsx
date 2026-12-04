@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Check, Edit2, Trash2, Key, ExternalLink, Server } from 'lucide-react';
+import { Check, Edit2, Trash2, Key, ExternalLink, Server, RefreshCw, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCFStore } from '../../zustand/useCFStore';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+    checkLocalRunnerHealth,
+    requestNativeMessagingPermission,
+} from '../../utils/execution/executeLocal';
+import { LocalHealthResponse } from '../../utils/execution/types';
 
 const ApiSettings: React.FC = () => {
     const apiKey = useCFStore((state) => state.apiKey);
@@ -14,17 +19,33 @@ const ApiSettings: React.FC = () => {
     const [executionBackend, setExecutionBackend] = useState<'judge0' | 'local'>(
         (localStorage.getItem('executionBackend') as 'judge0' | 'local') || 'judge0'
     );
-    const [localPort, setLocalPort] = useState(
-        localStorage.getItem('localRunnerPort') || '5000'
-    );
-    const [savedPort, setSavedPort] = useState(
-        localStorage.getItem('localRunnerPort') || '5000'
-    );
+    const [localHealth, setLocalHealth] = useState<LocalHealthResponse | null>(null);
+    const [isCheckingLocal, setIsCheckingLocal] = useState(false);
 
     // Ensure defaults
     useEffect(() => {
         localStorage.setItem('executionBackend', executionBackend);
+        if (executionBackend === 'local') {
+            void refreshLocalHealth();
+        }
     }, [executionBackend]);
+
+    const refreshLocalHealth = async () => {
+        setIsCheckingLocal(true);
+        const res = await checkLocalRunnerHealth();
+        setLocalHealth(res);
+        setIsCheckingLocal(false);
+    };
+
+    const handleGrantPermission = async () => {
+        const granted = await requestNativeMessagingPermission();
+        if (granted) {
+            toast.success('Local runner permission granted');
+        } else {
+            toast.error('Permission was not granted');
+        }
+        await refreshLocalHealth();
+    };
 
     const validateAndSaveKey = async () => {
         if (!tempKey.trim()) {
@@ -58,58 +79,6 @@ const ApiSettings: React.FC = () => {
         setApiKey('');
         toast.success('API key removed');
     };
-
-    
-    const isValidNumericString = (value: string): boolean => {
-        if (value === '') return true;
-        return /^\d+$/.test(value);
-    };
-
-
-    const handlePortChange = (value: string) => {
-        if (!isValidNumericString(value)) {
-            return;
-        }
-
-        if (value === '') {
-            setLocalPort('');
-            return;
-        }
-
-        setLocalPort(value);
-    };
-
-    const savePort = () => {
-        const trimmedPort = localPort.trim();
-        
-        if (trimmedPort === '' || !isValidNumericString(trimmedPort)) {
-            setLocalPort('5000');
-            setSavedPort('5000');
-            localStorage.setItem('localRunnerPort', '5000');
-            toast.warning('Port reset to default: 5000');
-            return;
-        }
-
-        const numValue = parseInt(trimmedPort, 10);
-
-        if (numValue < 1024 || numValue > 65535) {
-            toast.error('Invalid port. Must be between 1024 and 65535');
-            setLocalPort(savedPort);
-            return;
-        }
-
-        localStorage.setItem('localRunnerPort', trimmedPort);
-        setSavedPort(trimmedPort);
-        toast.success(`Port saved: ${trimmedPort}`);
-    };
-
-    const handlePortKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            savePort();
-        }
-    };
-
-    const hasPortChanged = localPort !== savedPort;
 
     return (
         <motion.div 
@@ -274,47 +243,101 @@ const ApiSettings: React.FC = () => {
                 <AnimatePresence>
                     {executionBackend === 'local' && (
                         <motion.div
-                            className="py-4"
+                            className="py-4 space-y-3"
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: 0.2 }}
                         >
-                            <div className="flex items-center gap-2 mb-3">
-                                <Server size={16} className="text-gray-500" />
-                                <span className="font-medium text-gray-700 dark:text-gray-300">
-                                    Local Runner Port
-                                </span>
-                            </div>
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    pattern="[0-9]*"
-                                    value={localPort}
-                                    onChange={(e) => handlePortChange(e.target.value)}
-                                    onKeyPress={handlePortKeyPress}
-                                    className="flex-1 p-2 border bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-700 dark:text-white rounded-md"
-                                    placeholder="5000"
-                                />
-                                <motion.button
-                                    onClick={savePort}
-                                    className={`px-4 py-2 rounded-md flex items-center gap-2 transition-all ${
-                                        hasPortChanged
-                                            ? 'bg-blue-500 hover:bg-blue-600 text-white'
-                                            : 'bg-green-500 text-white cursor-default'
-                                    }`}
-                                    whileHover={hasPortChanged ? { scale: 1.05 } : {}}
-                                    whileTap={hasPortChanged ? { scale: 0.95 } : {}}
-                                    disabled={!hasPortChanged}
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <Server size={16} className="text-gray-500" />
+                                    <span className="font-medium text-gray-700 dark:text-gray-300">
+                                        Background Local Runner
+                                    </span>
+                                </div>
+                                <button
+                                    onClick={refreshLocalHealth}
+                                    disabled={isCheckingLocal}
+                                    className="text-xs flex items-center gap-1 text-blue-500 hover:text-blue-600"
                                 >
-                                    <Check size={18} />
-                                    {hasPortChanged ? 'Save' : 'Saved'}
-                                </motion.button>
+                                    <RefreshCw size={14} className={isCheckingLocal ? 'animate-spin' : ''} />
+                                    {isCheckingLocal ? 'Checking...' : 'Refresh'}
+                                </button>
                             </div>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                                Valid range: 1024 – 65535 (default: 5000). Press Enter or click Save to apply changes.
-                            </p>
+
+                            {localHealth?.status === 'ok' ? (
+                                <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/30 text-xs text-green-600 dark:text-green-400 space-y-1">
+                                    <div className="font-medium">Connected (runs automatically in background)</div>
+                                    {localHealth.compilers && (
+                                        <div className="text-gray-600 dark:text-gray-300">
+                                            C++ (g++): {localHealth.compilers.cpp ? 'Ready' : 'Not found'} |{' '}
+                                            C (gcc): {localHealth.compilers.c ? 'Ready' : 'Not found'} |{' '}
+                                            Python: {localHealth.compilers.python ? 'Ready' : 'Not found'}
+                                        </div>
+                                    )}
+                                </div>
+                            ) : localHealth?.errorCode === 'PERMISSION_DENIED' ? (
+                                <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs space-y-2">
+                                    <p className="text-gray-700 dark:text-gray-300">
+                                        Grant one-time permission so Codeforces-Lite can run code in the background.
+                                    </p>
+                                    <button
+                                        onClick={handleGrantPermission}
+                                        className="px-3 py-1.5 rounded-md bg-blue-500 hover:bg-blue-600 text-white flex items-center gap-1.5"
+                                    >
+                                        <ShieldCheck size={14} />
+                                        Grant Permission
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 space-y-1">
+                                    <p className="font-medium">One-time Local Runner setup required</p>
+                                    <p>
+                                        {localHealth?.errorMessage ||
+                                            'Download and run the Local Runner executable once, then click Refresh.'}
+                                    </p>
+                                    <a
+                                        href="https://github.com/MaanasSehgal/Codeforces-Lite/releases"
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-block text-blue-500 underline"
+                                    >
+                                        Download Local Runner (.exe / macOS / Linux)
+                                    </a>
+                                </div>
+                            )}
+
+                            {localHealth?.compilers && (!localHealth.compilers.cpp || !localHealth.compilers.python) && (
+                                <div className="text-xs text-gray-500 dark:text-gray-400 space-y-1">
+                                    {!localHealth.compilers.cpp && (
+                                        <p>
+                                            C++ compiler missing:{' '}
+                                            <a
+                                                href="https://code.visualstudio.com/docs/cpp/config-mingw"
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="text-blue-500 underline"
+                                            >
+                                                Install g++ / MinGW
+                                            </a>
+                                        </p>
+                                    )}
+                                    {!localHealth.compilers.python && (
+                                        <p>
+                                            Python runtime missing:{' '}
+                                            <a
+                                                href="https://www.python.org/downloads/"
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="text-blue-500 underline"
+                                            >
+                                                Install Python
+                                            </a>
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                         </motion.div>
                     )}
                 </AnimatePresence>

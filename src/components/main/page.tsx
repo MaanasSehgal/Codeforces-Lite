@@ -251,7 +251,6 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
         	<LocalRunnerAlert
             	isOpen={showLocalRunnerAlert}
             	setIsOpen={setShowLocalRunnerAlert}
-            	port={Number(localStorage.getItem('localRunnerPort')) || 5000}
         	/>
             <TopBar
                 theme={theme as "light" | "dark"}
