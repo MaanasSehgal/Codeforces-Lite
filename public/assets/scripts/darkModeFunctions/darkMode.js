@@ -156,15 +156,16 @@ const applyCustomThemeSettings = (settings) => {
     customStyleElement.remove();
   }
 
+  const { brightness, contrast, sepia, grayscale, invert } = settings;
   customStyleElement = document.createElement("style");
   customStyleElement.textContent = `
       html {
         filter: 
-          brightness(${settings.brightness}%) 
-          contrast(${settings.contrast}%) 
-          sepia(${settings.sepia}%) 
-          grayscale(${settings.grayscale}%)
-          invert(${settings.invert}%) !important;
+          brightness(${brightness}%) 
+          contrast(${contrast}%) 
+          sepia(${sepia}%) 
+          grayscale(${grayscale}%)
+          invert(${invert}%) !important;
       }
     `;
 
