@@ -70,7 +70,11 @@ const CodeEditor = ({
         }
       }
 
-      const vimEditor = monacoInstanceRef.current! as IVimEditor;
+      if (!monacoInstanceRef.current) {
+        return;
+      }
+
+      const vimEditor = monacoInstanceRef.current as IVimEditor;
       vimEditor.vimStatusRef = vimStatusRef;
 
       if (editorSettings.keyBinding == "vim") {
