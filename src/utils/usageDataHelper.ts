@@ -1,4 +1,6 @@
+import { USAGE_API_URL } from "src/data/constants";
 import { TestCaseArray } from "src/types/types";
+import { browserAPI } from "src/utils/browser/browserDetect";
 
 export const usageDataHelper = (language: string, testCases: TestCaseArray, userId: string) => {
   const isAllTestCasesPassed = () => {
@@ -19,16 +21,12 @@ export const usageDataHelper = (language: string, testCases: TestCaseArray, user
     try {
       const ui = localStorage.getItem("changeUI");
 
-      const errorMessage =
-        useType === "RUN"
-          ? testCases.ErrorMessage !== null
-            ? testCases.ErrorMessage
-            : isAllTestCasesPassed()
-              ? "Accepted"
-              : "Wrong Answer"
-          : "Submitted";
+      const isRun = useType === "RUN";
+      const runVerdict =
+        testCases.ErrorMessage || (isAllTestCasesPassed() ? "Accepted" : "Wrong Answer");
+      const errorMessage = isRun ? runVerdict : "Submitted";
 
-      const response = await fetch("https://codeforces-lite-dashboard.vercel.app/api/usage", {
+      const response = await fetch(USAGE_API_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -39,6 +37,7 @@ export const usageDataHelper = (language: string, testCases: TestCaseArray, user
             browser: navigator.userAgent,
             theme: localStorage.getItem("theme"),
             ui: ui,
+            version: browserAPI.runtime.getManifest().version,
           },
           codeInfo: {
             status: errorMessage,
@@ -46,6 +45,7 @@ export const usageDataHelper = (language: string, testCases: TestCaseArray, user
             problemUrl: problemUrl,
             code: code,
             codeLanguage: language,
+            kind: isRun ? "run" : "submit",
           },
         }),
       });

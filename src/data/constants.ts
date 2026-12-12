@@ -10,6 +10,9 @@ export const MAX_PROBLEM_IO_SIZE = 15; // max number problem IO size
 export const MAX_TEST_CASES = 5; // max number of test cases
 export const EXECUTE_CODE_LIMIT = 3 * 1000; // max number of minutes to execute code
 
+// Receives run and submit events for the Codeforces Lite usage dashboard.
+export const USAGE_API_URL = "https://cflite.maanassehgal.com/api/usage";
+
 export const accessRestrictionMessage = `/*
 Code Editor Access:
 • The code editor is available only while solving
