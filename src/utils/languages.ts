@@ -1,5 +1,8 @@
 import { browserAPI } from "src/utils/browser/browserDetect";
 
+const DEFAULT_LANGUAGE = "cpp";
+const DEFAULT_FONT_SIZE = 16;
+
 /**
  * Languages the editor offers, in menu order.
  */
@@ -19,9 +22,6 @@ export const LANGUAGE_OPTIONS = Object.freeze([
  * Font sizes the editor offers, in pixels.
  */
 export const FONT_SIZE_OPTIONS = Object.freeze([12, 14, 16, 18, 20]);
-
-const DEFAULT_LANGUAGE = "cpp";
-const DEFAULT_FONT_SIZE = 16;
 
 /**
  * How to find each language in the Codeforces language dropdown (`programTypeId`).
@@ -65,7 +65,7 @@ export const resolveStoredFontSize = (storedFontSize: string | null): number => 
 /**
  * Returns the Monaco language id for an editor language. PyPy highlights as Python.
  */
-export const toMonacoLanguage = (language: string): string =>
+export const resolveMonacoLanguage = (language: string): string =>
   language === "pypy" ? "python" : language;
 
 /**
@@ -94,9 +94,15 @@ export const selectCodeforcesLanguage = (
     return null;
   }
 
-  // Compares "3.10" above "3.6.9" by each numeric part, the way version names sort.
-  const toVersionParts = (optionName: string) =>
+  /**
+   * Reads the first version number of an option name as its numeric parts.
+   */
+  const parseVersionParts = (optionName: string) =>
     (optionName.match(/\d+(\.\d+)*/)?.[0] ?? "0").split(".").map(Number);
+
+  /**
+   * Compares version parts one by one, so "3.10" is newer than "3.6.9".
+   */
   const isNewer = (candidate: number[], current: number[]) => {
     for (let position = 0; position < Math.max(candidate.length, current.length); position++) {
       const difference = (candidate[position] ?? 0) - (current[position] ?? 0);
@@ -119,7 +125,7 @@ export const selectCodeforcesLanguage = (
       }
       const isBetter =
         !chosenOption ||
-        isNewer(toVersionParts(optionName), toVersionParts(chosenOption.textContent ?? ""));
+        isNewer(parseVersionParts(optionName), parseVersionParts(chosenOption.textContent ?? ""));
       if (isBetter) {
         chosenOption = option;
       }

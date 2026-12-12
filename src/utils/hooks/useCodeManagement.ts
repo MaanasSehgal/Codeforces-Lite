@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useCFStore } from "src/zustand/useCFStore";
-import { selectLanguageInTab, toMonacoLanguage } from "src/utils/languages";
+import { selectLanguageInTab, resolveMonacoLanguage } from "src/utils/languages";
 import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
@@ -27,15 +27,16 @@ export const useCodeManagement = (
 
     // Keep the Codeforces submit form on the same language; submit selects it again anyway.
     const [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id) {
-      void selectLanguageInTab(tab.id, selectedLanguage);
+    const tabId = tab?.id;
+    if (tabId) {
+      void selectLanguageInTab(tabId, selectedLanguage);
     }
 
     if (monaco) {
       monaco.editor.getEditors().forEach((editor) => {
         const model = editor.getModel();
         if (model) {
-          monaco.editor.setModelLanguage(model, toMonacoLanguage(selectedLanguage));
+          monaco.editor.setModelLanguage(model, resolveMonacoLanguage(selectedLanguage));
         }
       });
     }
