@@ -9,6 +9,7 @@ import themesJSON from "../../../../themes/themelist.json";
 import { useEditorSettings } from "src/utils/hooks/useEditorSettings";
 import { useCFStore } from "src/zustand/useCFStore";
 import { initVimMode } from "monaco-vim";
+import { toMonacoLanguage } from "src/utils/languages";
 
 const editorStyle: React.CSSProperties = {
   height: "250px",
@@ -47,7 +48,7 @@ const CodeEditor = ({
       if (editorRef.current && !monacoInstanceRef.current) {
         const editorSettings: EditorSettingsTypes = getEditorSettings();
         monacoInstanceRef.current = monaco.editor.create(editorRef.current, {
-          language: language,
+          language: toMonacoLanguage(language),
           theme: editorSettings.theme,
           fontSize: fontSize,
           tabSize: editorSettings.indentSize,
