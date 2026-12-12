@@ -83,15 +83,6 @@ export const executionState = {
 };
 
 /**
- * Builds the output line for a Judge0 runtime error that ends in a signal or an unknown
- * cause. Includes the program's stderr when it wrote any.
- */
-const describeRuntimeError = (judgeResult: any, cause: string) => {
-  const stderr = decodeBase64Utf8(judgeResult.stderr).trim();
-  return stderr ? `Runtime Error (${cause}): ${stderr}` : `Runtime Error (${cause})`;
-};
-
-/**
  * Returns the first non-empty error message of a run. A later case never replaces the
  * message of an earlier failing case, so the verdict names the first failure.
  */
@@ -99,104 +90,6 @@ export const mergeErrorMessage = (
   currentMessage: string | null | undefined,
   nextMessage: string | null
 ) => currentMessage || nextMessage;
-
-/**
- * Maps a Judge0 judgeResult to its output text and records its error message on the test case set.
- * The status ids follow the Judge0 status list (GET /statuses).
- */
-const handleExecutionStatus = (judgeResult: any, testCaseSet: any) => {
-  const statusHandlers: any = {
-    1: { message: "Execution Timed Out", getOutput: () => STILL_QUEUED_OUTPUT },
-    2: { message: "Execution Timed Out", getOutput: () => STILL_QUEUED_OUTPUT },
-    3: {
-      message: null,
-      getOutput: () =>
-        decodeBase64Utf8(judgeResult.stdout) ||
-        "No output, please check your code and print something",
-    },
-    4: {
-      message: "Wrong Answer",
-      getOutput: () =>
-        decodeBase64Utf8(judgeResult.stdout) ||
-        "No output, please check your code and print something",
-    },
-    5: { message: "Time Limit Exceeded", getOutput: () => "Time Limit Exceeded" },
-    6: {
-      message: "Compilation Error",
-      getOutput: () =>
-        `Compilation Error: ${decodeBase64Utf8(judgeResult.compile_output).trim() || "Compilation Error"}`,
-    },
-    7: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGSEGV") },
-    8: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGXFSZ") },
-    9: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGFPE") },
-    10: {
-      message: "Runtime Error",
-      getOutput: () =>
-        `Runtime Error: ${decodeBase64Utf8(judgeResult.stderr).trim() || "Runtime Error"}`,
-    },
-    11: {
-      message: "Runtime Error",
-      getOutput: () => decodeBase64Utf8(judgeResult.stderr).trim() || "Runtime Error",
-    },
-    12: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "Other") },
-    13: {
-      message: "Internal Error",
-      getOutput: () => "The code runner reported an internal error. Please try again later.",
-    },
-    14: {
-      message: "Runtime Error",
-      getOutput: () => "Exec Format Error: the code runner could not start the compiled program.",
-    },
-  };
-
-  const handler = statusHandlers[judgeResult?.status_id ?? judgeResult?.status?.id] || {
-    message: "Runtime Error",
-    getOutput: () => decodeBase64Utf8(judgeResult.stderr).trim() || "Something went wrong",
-  };
-  testCaseSet.ErrorMessage = mergeErrorMessage(testCaseSet.ErrorMessage, handler.message);
-  return handler.getOutput();
-};
-
-// Time and memory handler
-const getTimeAndMemory = (result: any) => {
-  if (result.status_id === 3) {
-    return {
-      Time: result.time || "0",
-      Memory: (result.memory / 1024).toFixed(2) || "0",
-    };
-  }
-  return { Time: "0", Memory: "0" };
-};
-
-/**
- * Returns true while any Judge0 result is still queued or processing (status ids 1 and 2).
- * A result without a status counts as finished.
- */
-const hasUnfinishedResult = (judgeResults: any, isBatch: boolean) => {
-  const resultList = isBatch ? (judgeResults?.submissions ?? []) : [judgeResults];
-  return resultList.some(
-    (judgeResult: any) => (judgeResult?.status_id ?? judgeResult?.status?.id ?? 3) <= 2
-  );
-};
-
-/**
- * Builds the output line for a rejected Judge0 request, for example an unknown language
- * id or a gateway page. Reads the body as text because a gateway error is not JSON.
- */
-const describeRejectedRequest = async (response: Response) => {
-  const responseText = await response.text().catch(() => "");
-  const detail = responseText.trim().slice(0, MAX_REJECTION_DETAIL_LENGTH);
-  return `The code runner rejected the request (HTTP ${response.status}). ${detail}`.trim();
-};
-
-// Shown once per rate-limit hit rather than a popup, since it's informational and doesn't
-// need the user to actively dismiss it before continuing.
-const reportApiLimitReached = () => {
-  toast.error(
-    "Daily code execution limit reached. This resets tomorrow; custom API keys or paid plans aren't supported yet.",
-    { duration: 8000 }
-  );
-};
 
 export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
   const language = useCFStore((state: any) => state.language);
@@ -468,4 +361,117 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   return {
     runCode,
   };
+};
+
+/**
+ * Builds the output line for a Judge0 runtime error that ends in a signal or an unknown
+ * cause. Includes the program's stderr when it wrote any.
+ */
+const describeRuntimeError = (judgeResult: any, cause: string) => {
+  const stderr = decodeBase64Utf8(judgeResult.stderr).trim();
+  return stderr ? `Runtime Error (${cause}): ${stderr}` : `Runtime Error (${cause})`;
+};
+
+/**
+ * Maps a Judge0 judgeResult to its output text and records its error message on the test case set.
+ * The status ids follow the Judge0 status list (GET /statuses).
+ */
+const handleExecutionStatus = (judgeResult: any, testCaseSet: any) => {
+  const statusHandlers: any = {
+    1: { message: "Execution Timed Out", getOutput: () => STILL_QUEUED_OUTPUT },
+    2: { message: "Execution Timed Out", getOutput: () => STILL_QUEUED_OUTPUT },
+    3: {
+      message: null,
+      getOutput: () =>
+        decodeBase64Utf8(judgeResult.stdout) ||
+        "No output, please check your code and print something",
+    },
+    4: {
+      message: "Wrong Answer",
+      getOutput: () =>
+        decodeBase64Utf8(judgeResult.stdout) ||
+        "No output, please check your code and print something",
+    },
+    5: { message: "Time Limit Exceeded", getOutput: () => "Time Limit Exceeded" },
+    6: {
+      message: "Compilation Error",
+      getOutput: () =>
+        `Compilation Error: ${decodeBase64Utf8(judgeResult.compile_output).trim() || "Compilation Error"}`,
+    },
+    7: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGSEGV") },
+    8: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGXFSZ") },
+    9: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGFPE") },
+    10: {
+      message: "Runtime Error",
+      getOutput: () =>
+        `Runtime Error: ${decodeBase64Utf8(judgeResult.stderr).trim() || "Runtime Error"}`,
+    },
+    11: {
+      message: "Runtime Error",
+      getOutput: () => decodeBase64Utf8(judgeResult.stderr).trim() || "Runtime Error",
+    },
+    12: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "Other") },
+    13: {
+      message: "Internal Error",
+      getOutput: () => "The code runner reported an internal error. Please try again later.",
+    },
+    14: {
+      message: "Runtime Error",
+      getOutput: () => "Exec Format Error: the code runner could not start the compiled program.",
+    },
+  };
+
+  const handler = statusHandlers[judgeResult?.status_id ?? judgeResult?.status?.id] || {
+    message: "Runtime Error",
+    getOutput: () => decodeBase64Utf8(judgeResult.stderr).trim() || "Something went wrong",
+  };
+  testCaseSet.ErrorMessage = mergeErrorMessage(testCaseSet.ErrorMessage, handler.message);
+  return handler.getOutput();
+};
+
+/**
+ * Returns the run time in seconds and the memory in MB of an accepted Judge0 result.
+ * Both are "0" for any other status.
+ */
+const getTimeAndMemory = (judgeResult: any) => {
+  const { status_id: statusId, time, memory } = judgeResult;
+  if (statusId === 3) {
+    return {
+      Time: time || "0",
+      Memory: (memory / 1024).toFixed(2) || "0",
+    };
+  }
+  return { Time: "0", Memory: "0" };
+};
+
+/**
+ * Returns true while any Judge0 result is still queued or processing (status ids 1 and 2).
+ * A result without a status counts as finished.
+ */
+const hasUnfinishedResult = (judgeResults: any, isBatch: boolean) => {
+  const resultList = isBatch ? (judgeResults?.submissions ?? []) : [judgeResults];
+  return resultList.some(
+    (judgeResult: any) => (judgeResult?.status_id ?? judgeResult?.status?.id ?? 3) <= 2
+  );
+};
+
+/**
+ * Builds the output line for a rejected Judge0 request, for example an unknown language
+ * id or a gateway page. Reads the body as text because a gateway error is not JSON.
+ */
+const describeRejectedRequest = async (response: Response) => {
+  const responseText = await response.text().catch(() => "");
+  const detail = responseText.trim().slice(0, MAX_REJECTION_DETAIL_LENGTH);
+  return `The code runner rejected the request (HTTP ${response.status}). ${detail}`.trim();
+};
+
+/**
+ * Tells the user that the daily run limit is reached. A toast, not a popup: the user does
+ * not need to dismiss it before they continue.
+ */
+const reportApiLimitReached = () => {
+  toast.error(
+    "Daily code execution limit reached. This resets tomorrow; custom API keys or paid plans aren't supported yet.",
+    { duration: 8000 }
+  );
 };
