@@ -172,8 +172,8 @@ const getTimeAndMemory = (result: any) => {
  * Returns true while any Judge0 result is still queued or processing (status ids 1 and 2).
  * A result without a status counts as finished.
  */
-const hasUnfinishedResult = (results: any, isBatch: boolean) => {
-  const resultList = isBatch ? (results?.submissions ?? []) : [results];
+const hasUnfinishedResult = (judgeResults: any, isBatch: boolean) => {
+  const resultList = isBatch ? (judgeResults?.submissions ?? []) : [judgeResults];
   return resultList.some(
     (judgeResult: any) => (judgeResult?.status_id ?? judgeResult?.status?.id ?? 3) <= 2
   );
@@ -282,6 +282,10 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     compiler_options: compilerOptionsMap[language] || null,
   });
 
+  /**
+   * Waits `waitMs`, then fetches the Judge0 results of `tokens`. A batch returns every
+   * submission in one response.
+   */
   const processResults = async (
     tokens: string[],
     isBatch: boolean = false,
@@ -318,7 +322,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   };
 
   const executeCodeJudge0 = async (code: string, timeLimit: number) => {
-    const submissions = testCases.testCases.map((testCase: any) =>
+    const { testCases: problemTestCases } = testCases;
+    const submissions = problemTestCases.map((testCase: any) =>
       createSubmissionPayload(code, testCase.Input, timeLimit)
     );
     const isBatch = submissions.length > 1;
@@ -335,7 +340,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       if (submitResponse.status === 429) {
         reportApiLimitReached();
         testCases.ErrorMessage = "Rate Limit Exceeded";
-        testCases.testCases.forEach((testCase: any) => {
+        problemTestCases.forEach((testCase: any) => {
           testCase.Output = "Rate Limit Exceeded";
           testCase.TimeAndMemory = { Time: "0", Memory: "0" };
         });
@@ -345,7 +350,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       if (!submitResponse.ok) {
         const rejectionDetail = await describeRejectedRequest(submitResponse);
         testCases.ErrorMessage = "Internal Error";
-        testCases.testCases.forEach((testCase: any) => {
+        problemTestCases.forEach((testCase: any) => {
           testCase.Output = rejectionDetail;
           testCase.TimeAndMemory = { Time: "0", Memory: "0" };
         });
@@ -357,7 +362,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       if (!response || (!isBatch && !response) || (isBatch && !Array.isArray(response))) {
         const errorDetail = response?.error || "Unknown error";
         testCases.ErrorMessage = `Compilation Error`;
-        testCases.testCases.forEach((testCase: any) => {
+        problemTestCases.forEach((testCase: any) => {
           testCase.Output = errorDetail;
         });
         return;
@@ -366,12 +371,12 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       const tokens = isBatch
         ? response.map((submission: any) => submission.token)
         : [response.token];
-      const results = await processResults(tokens, isBatch);
+      const firstPollResults = await processResults(tokens, isBatch);
 
-      if (isBatch && !results?.submissions) {
+      if (isBatch && !firstPollResults?.submissions) {
         testCases.ErrorMessage = `Compilation Error`;
-        const errorDetail = decodeBase64Utf8(results?.error) || "Compilation Error";
-        testCases.testCases.forEach((testCase: any) => {
+        const errorDetail = decodeBase64Utf8(firstPollResults?.error) || "Compilation Error";
+        problemTestCases.forEach((testCase: any) => {
           testCase.Output = errorDetail;
         });
         return;
@@ -380,7 +385,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       const outputResults: string[] = [];
       const timeMemoryResults: { Time: string; Memory: string }[] = [];
 
-      let finalResults = results;
+      let finalResults = firstPollResults;
       for (
         let retry = 0;
         retry < MAX_RESULT_POLL_RETRIES && hasUnfinishedResult(finalResults, isBatch);
@@ -395,7 +400,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         outputResults.push(handleExecutionStatus(judgeResult, testCases));
       }
 
-      testCases.testCases.forEach((testCase: any, index: number) => {
+      problemTestCases.forEach((testCase: any, index: number) => {
         testCase.Output = outputResults[index];
         testCase.TimeAndMemory = timeMemoryResults[index];
       });
