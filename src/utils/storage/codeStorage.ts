@@ -253,6 +253,13 @@ const nextUpdateStamp = (): number => {
 };
 
 /**
+ * Keeps the next stamp above ewrite failed because the origin is out of quota. Any other
+ * error is no reason to evict saved code.
+ */
+const isQuotaExceededError = (error: unknown): boolean =>
+  error instanceof DOMException && (error.name === "QuotaExceededError" || error.code === 22);
+
+/**
  * Returns the quota cost of one localStorage item in UTF-8 bytes of its key and value.
  */
 const measureStoredBytes = (key: string, rawValue: string): number =>
@@ -775,7 +782,8 @@ const restoreEvictedEntries = (evictedEntries: EvictedEntry[]) => {
 /**
  * Writes one entry, evicting the least-recently-used entry after each quota error. The
  * budget is an estimate, so a quota error can still arrive, and each retry writes one
- * entry, not the whole store. Returns false when nothing is left to evict.
+ * entry, not the whole store. Returns false when nothing is left to evict, or on an
+ * error that is not a quota error.
  */
 const writeEntryWithEviction = (
   key: string,
@@ -790,7 +798,11 @@ const writeEntryWithEviction = (
     try {
       localStorage.setItem(key, serializedEntry);
       return true;
-    } catch {
+    } catch (error) {
+      if (!isQuotaExceededError(error)) {
+        return false;
+      }
+
       // Unlisted entries also hold quota, so the index must list them before a pick.
       if (!isIndexReconciled) {
         reconcileCodeIndex(codeIndex);
