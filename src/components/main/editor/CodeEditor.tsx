@@ -46,23 +46,32 @@ const CodeEditor = ({
       }
 
       if (editorRef.current && !monacoInstanceRef.current) {
-        const editorSettings: EditorSettingsTypes = getEditorSettings();
+        const {
+          theme,
+          indentSize,
+          lineWrapping,
+          minimap,
+          lineNumbers,
+          autoSuggestions,
+          cursorSmoothCaretAnimation,
+          cursorStyle,
+        }: EditorSettingsTypes = getEditorSettings();
         monacoInstanceRef.current = monaco.editor.create(editorRef.current, {
           language: resolveMonacoLanguage(language),
-          theme: editorSettings.theme,
-          fontSize: fontSize,
-          tabSize: editorSettings.indentSize,
+          theme,
+          fontSize,
+          tabSize: indentSize,
           automaticLayout: true,
           readOnly: false,
-          wordWrap: editorSettings.lineWrapping ? "on" : "off",
+          wordWrap: lineWrapping ? "on" : "off",
           minimap: {
-            enabled: editorSettings.minimap,
+            enabled: minimap,
           },
-          lineNumbers: editorSettings.lineNumbers,
-          suggestOnTriggerCharacters: editorSettings.autoSuggestions,
-          quickSuggestions: editorSettings.autoSuggestions,
-          cursorSmoothCaretAnimation: editorSettings.cursorSmoothCaretAnimation,
-          cursorStyle: editorSettings.cursorStyle || "line",
+          lineNumbers,
+          suggestOnTriggerCharacters: autoSuggestions,
+          quickSuggestions: autoSuggestions,
+          cursorSmoothCaretAnimation,
+          cursorStyle: cursorStyle || "line",
         });
 
         if (templateCode) {
