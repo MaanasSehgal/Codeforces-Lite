@@ -121,6 +121,7 @@ export const saveCode = (slug: string, code: string, cursorOffset?: number): Sav
   const codeIndex = readCodeIndex();
   const sizeBeforeSave = getIndexedSize(codeIndex);
   const key = buildCodeEntryKey(slug);
+  raiseStampAboveIndex(codeIndex);
   const updatedAt = nextUpdateStamp();
   const serializedEntry = serializeCodeEntry({ code, cursorOffset, updatedAt });
   codeIndex.set(slug, { updatedAt, size: measureStoredBytes(key, serializedEntry) });
@@ -253,7 +254,17 @@ const nextUpdateStamp = (): number => {
 };
 
 /**
- * Keeps the next stamp above ewrite failed because the origin is out of quota. Any other
+ * Keeps the next stamp above every saved entry after a panel reload. A clock that was ahead
+ * earlier would otherwise rank the problem saved now as the oldest one.
+ */
+const raiseStampAboveIndex = (codeIndex: CodeIndex) => {
+  codeIndex.forEach(({ updatedAt }) => {
+    lastIssuedStamp = Math.max(lastIssuedStamp, updatedAt);
+  });
+};
+
+/**
+ * Returns true when a storage write failed because the origin is out of quota. Any other
  * error is no reason to evict saved code.
  */
 const isQuotaExceededError = (error: unknown): boolean =>
