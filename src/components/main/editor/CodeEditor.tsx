@@ -9,6 +9,7 @@ import themesJSON from "../../../../themes/themelist.json";
 import { useEditorSettings } from "src/utils/hooks/useEditorSettings";
 import { useCFStore } from "src/zustand/useCFStore";
 import { initVimMode } from "monaco-vim";
+import { resolveMonacoLanguage } from "src/utils/languages";
 import { registerCodeSnippets } from "src/utils/codeSnippets";
 
 const editorStyle: React.CSSProperties = {
@@ -47,26 +48,34 @@ const CodeEditor = ({
 
       if (editorRef.current && !monacoInstanceRef.current) {
         registerCodeSnippets();
-        const editorSettings: EditorSettingsTypes = getEditorSettings();
-        const monacoLanguage = language === "pypy" ? "python" : language;
+        const {
+          theme,
+          indentSize,
+          lineWrapping,
+          minimap,
+          lineNumbers,
+          autoSuggestions,
+          cursorSmoothCaretAnimation,
+          cursorStyle,
+        }: EditorSettingsTypes = getEditorSettings();
         monacoInstanceRef.current = monaco.editor.create(editorRef.current, {
-          language: monacoLanguage,
-          theme: editorSettings.theme,
-          fontSize: fontSize,
-          tabSize: editorSettings.indentSize,
+          language: resolveMonacoLanguage(language),
+          theme,
+          fontSize,
+          tabSize: indentSize,
           automaticLayout: true,
           readOnly: false,
-          wordWrap: editorSettings.lineWrapping ? "on" : "off",
+          wordWrap: lineWrapping ? "on" : "off",
           minimap: {
-            enabled: editorSettings.minimap,
+            enabled: minimap,
           },
-          lineNumbers: editorSettings.lineNumbers,
-          suggestOnTriggerCharacters: editorSettings.autoSuggestions,
-          quickSuggestions: editorSettings.autoSuggestions,
-          snippetSuggestions: editorSettings.autoSuggestions ? "top" : "none",
-          tabCompletion: editorSettings.autoSuggestions ? "on" : "off",
-          cursorSmoothCaretAnimation: editorSettings.cursorSmoothCaretAnimation,
-          cursorStyle: editorSettings.cursorStyle || "line",
+          lineNumbers,
+          suggestOnTriggerCharacters: autoSuggestions,
+          quickSuggestions: autoSuggestions,
+          snippetSuggestions: autoSuggestions ? "top" : "none",
+          tabCompletion: autoSuggestions ? "on" : "off",
+          cursorSmoothCaretAnimation,
+          cursorStyle: cursorStyle || "line",
         });
 
         if (templateCode) {
@@ -74,7 +83,11 @@ const CodeEditor = ({
         }
       }
 
-      const vimEditor = monacoInstanceRef.current! as IVimEditor;
+      if (!monacoInstanceRef.current) {
+        return;
+      }
+
+      const vimEditor = monacoInstanceRef.current as IVimEditor;
       vimEditor.vimStatusRef = vimStatusRef;
 
       if (editorSettings.keyBinding == "vim") {

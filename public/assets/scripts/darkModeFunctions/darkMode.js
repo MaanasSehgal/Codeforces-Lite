@@ -3,7 +3,14 @@ const currentURL = window.location.href;
 let styleElement;
 let customStyleElement;
 
+// The browser PDF viewer is not a Codeforces page, so the dark theme never applies to it.
+const isNonHtmlDocument = document.contentType !== "text/html";
+
 const injectDarkModeCSS = () => {
+  if (isNonHtmlDocument) {
+    return;
+  }
+
   styleElement = document.createElement("style");
   styleElement.textContent = `
             html {
@@ -15,7 +22,7 @@ const injectDarkModeCSS = () => {
             }
 
             /* for undo filter */
-            img, picture, video, iframe, canvas, .legendColorBox, #legend_unordered_list li svg, .login-google-icon, .welldone, #heatmap-tooltip, #cf-heatmap svg rect:not([fill="#ebedf0"]) {
+            img, picture, video, iframe, embed, object, canvas, .legendColorBox, #legend_unordered_list li svg, .login-google-icon, .welldone, #heatmap-tooltip, #cf-heatmap svg rect:not([fill="#ebedf0"]) {
                 filter: invert(1) hue-rotate(-160deg) !important;
             }
 
@@ -141,19 +148,24 @@ const injectDarkModeCSS = () => {
 };
 
 const applyCustomThemeSettings = (settings) => {
+  if (isNonHtmlDocument) {
+    return;
+  }
+
   if (customStyleElement) {
     customStyleElement.remove();
   }
 
+  const { brightness, contrast, sepia, grayscale, invert } = settings;
   customStyleElement = document.createElement("style");
   customStyleElement.textContent = `
       html {
         filter: 
-          brightness(${settings.brightness}%) 
-          contrast(${settings.contrast}%) 
-          sepia(${settings.sepia}%) 
-          grayscale(${settings.grayscale}%)
-          invert(${settings.invert}%) !important;
+          brightness(${brightness}%) 
+          contrast(${contrast}%) 
+          sepia(${sepia}%) 
+          grayscale(${grayscale}%)
+          invert(${invert}%) !important;
       }
     `;
 

@@ -8,31 +8,6 @@ const { getEditorSettings } = useEditorSettings(
 import { toast } from "sonner";
 import { useCFStore } from "src/zustand/useCFStore";
 
-export const getValueFromLanguage = (language: string) => {
-  switch (language) {
-    case "cpp":
-      return "91";
-    case "java":
-      return "87";
-    case "python":
-      return "31";
-    case "pypy":
-      return "70";
-    case "javascript":
-      return "34";
-    case "kotlin":
-      return "88";
-    case "go":
-      return "32";
-    case "rust":
-      return "75";
-    case "ruby":
-      return "67";
-    default:
-      return "89";
-  }
-};
-
 export const getLanguageExtension = (language: string) => {
   if (language) return "." + language;
   // switch (language) {

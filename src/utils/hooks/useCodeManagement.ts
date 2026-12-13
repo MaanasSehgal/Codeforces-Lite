@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useCFStore } from "src/zustand/useCFStore";
-import { getValueFromLanguage } from "src/utils/helper";
+import { selectLanguageInTab, resolveMonacoLanguage } from "src/utils/languages";
 import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
@@ -24,32 +24,19 @@ export const useCodeManagement = (
     const selectedLanguage = e.target.value;
     setLanguage(selectedLanguage);
     localStorage.setItem("preferredLanguage", selectedLanguage);
-    const languageValue = getValueFromLanguage(selectedLanguage);
 
-    let [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
-    browserAPI.scripting.executeScript(
-      {
-        target: { tabId: tab.id! },
-        func: (languageValue) => {
-          const languageSelect = document.querySelector(
-            'select[name="programTypeId"]'
-          ) as HTMLSelectElement;
-          if (languageSelect) {
-            languageSelect.value = languageValue;
-            const event = new Event("change", { bubbles: true });
-            languageSelect.dispatchEvent(event);
-          }
-        },
-        args: [languageValue],
-      },
-      () => browserAPI.runtime.lastError
-    );
+    // Keep the Codeforces submit form on the same language; submit selects it again anyway.
+    const [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
+    const tabId = tab?.id;
+    if (tabId) {
+      void selectLanguageInTab(tabId, selectedLanguage);
+    }
+
     if (monaco) {
-      const monacoLanguage = selectedLanguage === "pypy" ? "python" : selectedLanguage;
       monaco.editor.getEditors().forEach((editor) => {
         const model = editor.getModel();
         if (model) {
-          monaco.editor.setModelLanguage(model, monacoLanguage);
+          monaco.editor.setModelLanguage(model, resolveMonacoLanguage(selectedLanguage));
         }
       });
     }

@@ -6,6 +6,7 @@ import { getUserId } from "src/utils/dom/getUserId";
 import { usageDataHelper } from "src/utils/usageDataHelper";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
+import { getLanguageLabel, selectLanguageInTab } from "src/utils/languages";
 
 // Reported back by the injected function, which runs in the Codeforces page where sonner
 // does not exist, so the panel raises the toast for whatever the page found missing.
@@ -43,6 +44,16 @@ export const handleSubmission = async (
   setIsSubmitting(true);
   const editorValue = editor.getValue();
   let [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
+
+  // Submit only under the editor's language, never under whatever the page had selected.
+  const selectedLanguageName = await selectLanguageInTab(tab.id!, language);
+  if (!selectedLanguageName) {
+    toast.error(
+      `Codeforces does not offer ${getLanguageLabel(language)} for this problem. Pick another language.`
+    );
+    setIsSubmitting(false);
+    return;
+  }
 
   const submissionOutcome = await new Promise<SubmissionOutcome>((resolve) => {
     browserAPI.scripting.executeScript(

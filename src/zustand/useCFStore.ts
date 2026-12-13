@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { EditorSettingsTypes, TestCaseArray, ShortcutSettings } from "src/types/types";
 import themesJSON from "../../themes/themelist.json";
 import { DEFAULT_EDITOR_SETTINGS, DEFAULT_SHORTCUT_SETTINGS } from "src/data/constants";
+import { resolveStoredFontSize, resolveStoredLanguage } from "src/utils/languages";
 
 interface CFStoreInterface {
   language: string;
@@ -33,8 +34,8 @@ interface CFStoreInterface {
 
 export const useCFStore = create<CFStoreInterface>((set) => ({
   // Initial State
-  language: localStorage.getItem("preferredLanguage") || "cpp",
-  fontSize: parseInt(localStorage.getItem("preferredFontSize") || "16", 10),
+  language: resolveStoredLanguage(localStorage.getItem("preferredLanguage")),
+  fontSize: resolveStoredFontSize(localStorage.getItem("preferredFontSize")),
   currentUrl: null,
   currentSlug: null,
   totalSize: 0,

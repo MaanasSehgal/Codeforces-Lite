@@ -4,11 +4,18 @@ import { EditorSettingsTypes, ShortcutSettings } from "src/types/types";
 // pre-1.5.9 save path. Both the template reader and the legacy migration strip it.
 export const TEMPLATE_CURSOR_MARKER = "$0";
 
-export const STORAGE_LIMIT_BYTES = 7 * 1024 * 1024; // local storage limit in bytes, 7MB
+// Saved-code budget in UTF-8 bytes of keys and values. Chrome caps localStorage at 5MB per
+// origin, and settings, templates and test cases share that quota.
+export const STORAGE_LIMIT_BYTES = 4 * 1024 * 1024;
+// Saved code never grows past this, which keeps about 0.5MB of the quota for the rest.
+export const STORAGE_HARD_CAP_BYTES = 4.5 * 1024 * 1024;
 export const SINGLE_CODE_LIMIT_BYTES = 0.5 * 1024 * 1024; // single code limit in bytes, 0.5MB
 export const MAX_PROBLEM_IO_SIZE = 15; // max number problem IO size
 export const MAX_TEST_CASES = 5; // max number of test cases
 export const EXECUTE_CODE_LIMIT = 3 * 1000; // max number of minutes to execute code
+
+// Receives run and submit events for the Codeforces Lite usage dashboard.
+export const USAGE_API_URL = "https://cflite.maanassehgal.com/api/usage";
 
 export const accessRestrictionMessage = `/*
 Code Editor Access:
