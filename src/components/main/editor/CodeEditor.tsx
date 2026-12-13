@@ -10,6 +10,7 @@ import { useEditorSettings } from "src/utils/hooks/useEditorSettings";
 import { useCFStore } from "src/zustand/useCFStore";
 import { initVimMode } from "monaco-vim";
 import { resolveMonacoLanguage } from "src/utils/languages";
+import { registerCodeSnippets } from "src/utils/codeSnippets";
 
 const editorStyle: React.CSSProperties = {
   height: "250px",
@@ -46,6 +47,7 @@ const CodeEditor = ({
       }
 
       if (editorRef.current && !monacoInstanceRef.current) {
+        registerCodeSnippets();
         const {
           theme,
           indentSize,
@@ -70,6 +72,8 @@ const CodeEditor = ({
           lineNumbers,
           suggestOnTriggerCharacters: autoSuggestions,
           quickSuggestions: autoSuggestions,
+          snippetSuggestions: autoSuggestions ? "top" : "none",
+          tabCompletion: autoSuggestions ? "on" : "off",
           cursorSmoothCaretAnimation,
           cursorStyle: cursorStyle || "line",
         });
