@@ -158,7 +158,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
           }
           event.stopPropagation();
           event.preventDefault();
-          handleSubmission(monacoInstanceRef.current, setIsSubmitting, language, testCases);
+          handleSubmission(monacoInstanceRef.current, setIsSubmitting, language);
           break;
         case reset:
           event.stopPropagation();
@@ -223,7 +223,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
       <TopBar
         theme={theme as "light" | "dark"}
         handleClick={() =>
-          handleSubmission(monacoInstanceRef.current, setIsSubmitting, language, testCases)
+          handleSubmission(monacoInstanceRef.current, setIsSubmitting, language)
         }
         setShowOptions={setShowOptions}
         language={language}
