@@ -1,14 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import "./App.css";
 import Options from "./components/options/page";
 import Main from "./components/main/page";
+import { isProduction } from "src/data/constants";
+import { flushUsageOutbox } from "src/utils/services/usageService";
 
 const App = () => {
   const [showOptions, setShowOptions] = useState<boolean>(false);
   const [theme, setTheme] = useState<"light" | "dark">(
     (localStorage.getItem("theme") as "light" | "dark") || "dark"
   );
+
+  // Send the usage records that an earlier panel could not send.
+  useEffect(() => {
+    if (isProduction) {
+      void flushUsageOutbox();
+    }
+  }, []);
 
   return (
     <div className="relative w-full h-full overflow-hidden">
