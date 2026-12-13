@@ -349,15 +349,19 @@ const buildEventEntry = (usageRecord: UsageOutboxRecord, delivery: UsageEventDel
 
 /**
  * Returns the client fields the usage API keeps per user. `sentAt` lets the API move each
- * `occurredAt` onto its own clock.
+ * `occurredAt` onto its own clock. The service worker has no `localStorage`, so it sends no
+ * theme and UI choice, and the API keeps the stored ones.
  */
-const buildClientData = () => ({
-  browser: navigator.userAgent,
-  theme: localStorage.getItem("theme"),
-  ui: localStorage.getItem("changeUI"),
-  version: browserAPI.runtime.getManifest().version,
-  sentAt: new Date().toISOString(),
-});
+const buildClientData = () => {
+  const { localStorage: panelStorage } = globalThis as { localStorage?: Storage };
+  return {
+    browser: navigator.userAgent,
+    theme: panelStorage?.getItem("theme") ?? undefined,
+    ui: panelStorage?.getItem("changeUI") ?? undefined,
+    version: browserAPI.runtime.getManifest().version,
+    sentAt: new Date().toISOString(),
+  };
+};
 
 /**
  * Returns true when the usage API stored the post, or rejected it for good. A 400 counts only

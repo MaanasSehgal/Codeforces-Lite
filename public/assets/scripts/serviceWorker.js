@@ -5,3 +5,5 @@ const isFirefox = browserAPI.runtime.getURL("/").startsWith("moz-extension://");
 
 importScripts("background.js");
 importScripts("extractTestcases/extractTestcases.js");
+// Sends the usage records that a closed side panel left behind.
+importScripts("/usageFlush.bundle.js");
