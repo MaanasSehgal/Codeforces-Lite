@@ -54,6 +54,8 @@ export const useEditorSettings = (
         lineNumbers: editorSettings.lineNumbers,
         quickSuggestions: editorSettings.autoSuggestions,
         suggestOnTriggerCharacters: editorSettings.autoSuggestions,
+        snippetSuggestions: editorSettings.autoSuggestions ? "top" : "none",
+        tabCompletion: editorSettings.autoSuggestions ? "on" : "off",
         cursorSmoothCaretAnimation: editorSettings.cursorSmoothCaretAnimation,
         cursorStyle: editorSettings.cursorStyle || "line",
       });

@@ -88,38 +88,14 @@ const LANGUAGE_SNIPPETS: Record<string, SnippetDefinition[]> = {
       detail: "PriorityQueue<T> pq = new PriorityQueue<>();",
       documentation: "Create a min-heap PriorityQueue",
     },
-    {
-      label: "sort",
-      insertText: "Arrays.sort(${1:arr});$0",
-      detail: "Arrays.sort(arr);",
-      documentation: "Sort an array in ascending order",
-    },
   ],
 
   cpp: [
-    {
-      label: "main",
-      insertText: "int main() {\n\t$0\n\treturn 0;\n}",
-      detail: "int main() { ... }",
-      documentation: "Main function entry point",
-    },
     {
       label: "fastio",
       insertText: "ios_base::sync_with_stdio(false);\ncin.tie(NULL);\n$0",
       detail: "Fast C++ I/O",
       documentation: "Disable sync with stdio and untie cin",
-    },
-    {
-      label: "cout",
-      insertText: 'cout << $0 << "\\\\n";',
-      detail: 'cout << ... << "\\n";',
-      documentation: "Print output with newline",
-    },
-    {
-      label: "cin",
-      insertText: "cin >> $0;",
-      detail: "cin >> ...;",
-      documentation: "Read input from standard input",
     },
     {
       label: "fori",
@@ -227,12 +203,6 @@ const LANGUAGE_SNIPPETS: Record<string, SnippetDefinition[]> = {
       documentation: "Loop over multiple test cases",
     },
     {
-      label: "solve",
-      insertText: "def solve():\n\t$0",
-      detail: "def solve():",
-      documentation: "Define a solve function",
-    },
-    {
       label: "printa",
       insertText: "print(*$0)",
       detail: "print(*arr)",
@@ -263,16 +233,10 @@ const LANGUAGE_SNIPPETS: Record<string, SnippetDefinition[]> = {
 
   kotlin: [
     {
-      label: "println",
+      label: "pln",
       insertText: "println($0)",
       detail: "println()",
       documentation: "Print a line to standard output",
-    },
-    {
-      label: "main",
-      insertText: "fun main() {\n\t$0\n}",
-      detail: "fun main()",
-      documentation: "Main function entry point",
     },
     {
       label: "fori",
@@ -314,18 +278,29 @@ const LANGUAGE_SNIPPETS: Record<string, SnippetDefinition[]> = {
 
   ruby: [
     {
-      label: "puts",
+      label: "putl",
       insertText: "puts $0",
       detail: "puts ...",
       documentation: "Print a line to standard output",
     },
     {
-      label: "times",
+      label: "repi",
       insertText: "${1:n}.times do |${2:i}|\n\t$0\nend",
       detail: "n.times do |i| ... end",
       documentation: "Indexed repeat loop",
     },
   ],
+};
+
+const isAutoSuggestionsEnabled = (): boolean => {
+  try {
+    const stored = localStorage.getItem("editorSettings");
+    if (!stored) return true;
+    const { autoSuggestions } = JSON.parse(stored);
+    return autoSuggestions ?? true;
+  } catch {
+    return true;
+  }
 };
 
 let snippetsRegistered = false;
@@ -337,23 +312,30 @@ export const registerCodeSnippets = () => {
   for (const [languageId, snippets] of Object.entries(LANGUAGE_SNIPPETS)) {
     monaco.languages.registerCompletionItemProvider(languageId, {
       provideCompletionItems: (model, position) => {
-        const word = model.getWordUntilPosition(position);
+        if (!isAutoSuggestionsEnabled()) {
+          return { suggestions: [] };
+        }
+
+        const { lineNumber } = position;
+        const { startColumn, endColumn } = model.getWordUntilPosition(position);
         const range: monaco.IRange = {
-          startLineNumber: position.lineNumber,
-          endLineNumber: position.lineNumber,
-          startColumn: word.startColumn,
-          endColumn: word.endColumn,
+          startLineNumber: lineNumber,
+          endLineNumber: lineNumber,
+          startColumn,
+          endColumn,
         };
 
-        const suggestions: monaco.languages.CompletionItem[] = snippets.map((snippet) => ({
-          label: snippet.label,
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: snippet.insertText,
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: snippet.detail,
-          documentation: snippet.documentation,
-          range,
-        }));
+        const suggestions: monaco.languages.CompletionItem[] = snippets.map(
+          ({ label, insertText, detail, documentation }) => ({
+            label,
+            kind: monaco.languages.CompletionItemKind.Snippet,
+            insertText,
+            insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            detail,
+            documentation,
+            range,
+          })
+        );
 
         return { suggestions };
       },

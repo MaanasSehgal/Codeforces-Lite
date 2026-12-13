@@ -45,10 +45,11 @@ export const useCodeManagement = (
       () => browserAPI.runtime.lastError
     );
     if (monaco) {
+      const monacoLanguage = selectedLanguage === "pypy" ? "python" : selectedLanguage;
       monaco.editor.getEditors().forEach((editor) => {
         const model = editor.getModel();
         if (model) {
-          monaco.editor.setModelLanguage(model, selectedLanguage);
+          monaco.editor.setModelLanguage(model, monacoLanguage);
         }
       });
     }

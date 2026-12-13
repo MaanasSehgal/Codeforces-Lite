@@ -48,8 +48,9 @@ const CodeEditor = ({
       if (editorRef.current && !monacoInstanceRef.current) {
         registerCodeSnippets();
         const editorSettings: EditorSettingsTypes = getEditorSettings();
+        const monacoLanguage = language === "pypy" ? "python" : language;
         monacoInstanceRef.current = monaco.editor.create(editorRef.current, {
-          language: language,
+          language: monacoLanguage,
           theme: editorSettings.theme,
           fontSize: fontSize,
           tabSize: editorSettings.indentSize,
@@ -62,7 +63,7 @@ const CodeEditor = ({
           lineNumbers: editorSettings.lineNumbers,
           suggestOnTriggerCharacters: editorSettings.autoSuggestions,
           quickSuggestions: editorSettings.autoSuggestions,
-          snippetSuggestions: "top",
+          snippetSuggestions: editorSettings.autoSuggestions ? "top" : "none",
           tabCompletion: editorSettings.autoSuggestions ? "on" : "off",
           cursorSmoothCaretAnimation: editorSettings.cursorSmoothCaretAnimation,
           cursorStyle: editorSettings.cursorStyle || "line",
