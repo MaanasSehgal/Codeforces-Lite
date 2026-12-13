@@ -293,7 +293,7 @@ This extension was primarily developed by **Maanas Sehgal** and **Devendra Surya
 | Developer                | LinkedIn                                                     | GitHub                                           |
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------------------ |
 | **Maanas Sehgal**        | [LinkedIn](https://www.linkedin.com/in/maanassehgal/)        | [GitHub](https://github.com/MaanasSehgal)        |
-| **Devendra Suryavanshi** | [LinkedIn](https://www.linkedin.com/in/devendrasuryavanshi/) | [GitHub](https://github.com/itsdewendra) |
+| **Devendra Suryavanshi** | [LinkedIn](https://www.linkedin.com/in/itsdewendra/) | [GitHub](https://github.com/itsdewendra) |
 
 <a href="https://github.com/MaanasSehgal/Codeforces-Lite/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=MaanasSehgal/Codeforces-Lite" />

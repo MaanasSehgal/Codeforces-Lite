@@ -13,7 +13,7 @@ const Footer = () => {
           </a>{" "}
           and{" "}
           <a
-            href="https://www.linkedin.com/in/devendrasuryavanshi"
+            href="https://www.linkedin.com/in/itsdewendra"
             target="_blank"
             className="font-semibold hover:text-blue-700 dark:text-zinc-200 text-zinc-800"
           >
