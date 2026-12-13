@@ -331,8 +331,9 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
     setIsRunning(true);
 
+    const { testCases: problemTestCases } = testCases;
     testCases.ErrorMessage = "";
-    testCases.testCases.forEach((testCase: any) => {
+    problemTestCases.forEach((testCase: any) => {
       testCase.Output = "";
       testCase.TimeAndMemory = { Time: "0", Memory: "0" };
     });
@@ -341,7 +342,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 
     if (!code) {
       testCases.ErrorMessage = "No code provided";
-      testCases.testCases.forEach((testCase: any) => {
+      problemTestCases.forEach((testCase: any) => {
         testCase.Output = "No code provided, please write some code to run";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
