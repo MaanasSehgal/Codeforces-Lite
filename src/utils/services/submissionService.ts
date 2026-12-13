@@ -3,7 +3,13 @@ import { editorNotLoadedMessage, isProduction } from "src/data/constants";
 import { getProblemName } from "src/utils/dom/getProblemName";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
 import { getUserId } from "src/utils/dom/getUserId";
-import { usageDataHelper } from "src/utils/usageDataHelper";
+import {
+  discardUsageRecord,
+  finishUsageRecord,
+  startUsageRecord,
+  USAGE_EVENT_KINDS,
+  USAGE_EVENT_STATUSES,
+} from "src/utils/services/usageService";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
 import { getLanguageLabel, selectLanguageInTab } from "src/utils/languages";
@@ -22,8 +28,7 @@ const submissionFailureMessages: Record<Exclude<SubmissionOutcome, "submitted">,
 export const handleSubmission = async (
   editor: monaco.editor.IStandaloneCodeEditor | null,
   setIsSubmitting: (isSubmitting: boolean) => void,
-  language: string,
-  testCases: any
+  language: string
 ) => {
   if (!editor) {
     toast(editorNotLoadedMessage);
@@ -54,6 +59,17 @@ export const handleSubmission = async (
     setIsSubmitting(false);
     return;
   }
+
+  // Record the submit before the click, so a closed panel still counts it.
+  const submitRecord = isProduction
+    ? await startUsageRecord(USAGE_EVENT_KINDS.CODEFORCES_SUBMISSION, {
+        handle: userId,
+        language,
+        problemUrl,
+        problemName,
+        code: editorValue,
+      })
+    : null;
 
   const submissionOutcome = await new Promise<SubmissionOutcome>((resolve) => {
     browserAPI.scripting.executeScript(
@@ -103,17 +119,16 @@ export const handleSubmission = async (
 
   if (submissionOutcome !== "submitted") {
     toast.error(submissionFailureMessages[submissionOutcome]);
+    if (submitRecord) {
+      void discardUsageRecord(submitRecord);
+    }
     setIsSubmitting(false);
     return;
   }
 
-  if (isProduction) {
-    await usageDataHelper(language, testCases, userId).handleUsageData(
-      editorValue,
-      problemUrl,
-      "SUBMIT",
-      problemName
-    );
+  // Send the submit without a wait: the button never waits for the usage API.
+  if (submitRecord) {
+    void finishUsageRecord(submitRecord, USAGE_EVENT_STATUSES.SUBMITTED);
   }
 
   setIsSubmitting(false);
