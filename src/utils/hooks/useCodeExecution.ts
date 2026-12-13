@@ -3,7 +3,12 @@ import { useCFStore } from "src/zustand/useCFStore";
 import { adjustCodeForJudge0 } from "src/utils/codeAdjustments";
 import { decodeBase64Utf8, encodeBase64Utf8 } from "src/utils/base64";
 import { editorNotLoadedMessage, EXECUTE_CODE_LIMIT, isProduction } from "src/data/constants";
-import { usageDataHelper } from "src/utils/usageDataHelper";
+import {
+  finishUsageRecord,
+  resolveRunStatus,
+  startUsageRecord,
+  USAGE_EVENT_KINDS,
+} from "src/utils/services/usageService";
 import { getProblemName } from "src/utils/dom/getProblemName";
 import { getUserId } from "src/utils/dom/getUserId";
 import { getTimeLimit } from "src/utils/dom/getTimeLimit";
@@ -344,17 +349,23 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       return;
     }
 
-    await executeCode(code, timeLimit);
+    // Record the run before Judge0 gets the code, so a closed panel still counts it.
+    const runRecord = isProduction
+      ? await startUsageRecord(USAGE_EVENT_KINDS.JUDGE0_CODE_RUN, {
+          handle: userId,
+          language,
+          problemUrl,
+          problemName,
+          code,
+        })
+      : null;
 
+    await executeCode(code, timeLimit);
     setIsRunning(false);
 
-    if (isProduction) {
-      await usageDataHelper(language, testCases, userId).handleUsageData(
-        code,
-        problemUrl,
-        "RUN",
-        problemName
-      );
+    // Send the verdict without a wait: the usage API never delays the run.
+    if (runRecord) {
+      void finishUsageRecord(runRecord, resolveRunStatus(testCases));
     }
   };
 
