@@ -6,6 +6,8 @@
 import { USAGE_API_URL } from "src/data/constants";
 import type { TestCaseArray } from "src/types/types";
 import { browserAPI } from "src/utils/browser/browserDetect";
+import { safeRun } from "src/utils/safeRun";
+import { isString } from "src/utils/typeChecks";
 
 /**
  * Prefix of the outbox keys in extension storage. One key per record, so two panels that
@@ -167,12 +169,15 @@ export const startUsageRecord = async (
     codeBytes: new TextEncoder().encode(code).length,
     occurredAt: new Date().toISOString(),
   };
-  try {
-    await saveRecords([usageRecord]);
-    return usageRecord;
-  } catch {
-    return null;
-  }
+  return safeRun({
+    callerFunction: async () => {
+      await saveRecords([usageRecord]);
+      return usageRecord;
+    },
+    callerName: "startUsageRecord",
+    shouldLogErrors: true,
+    errorCallback: () => null,
+  });
 };
 
 /**
@@ -185,12 +190,14 @@ export const finishUsageRecord = async (usageRecord: UsageOutboxRecord, status: 
     status,
     state: USAGE_OUTBOX_RECORD_STATES.AWAITING_DELIVERY,
   };
-  try {
-    await saveRecords([deliverableRecord]);
-    await deliverRecords([deliverableRecord], USAGE_EVENT_DELIVERIES.SENT_LIVE);
-  } catch {
-    // The record stays in the outbox for the next panel open.
-  }
+  await safeRun({
+    callerFunction: async () => {
+      await saveRecords([deliverableRecord]);
+      await deliverRecords([deliverableRecord], USAGE_EVENT_DELIVERIES.SENT_LIVE);
+    },
+    callerName: "finishUsageRecord",
+    shouldLogErrors: true,
+  });
 };
 
 /**
@@ -198,11 +205,11 @@ export const finishUsageRecord = async (usageRecord: UsageOutboxRecord, status: 
  * button. Never throws.
  */
 export const discardUsageRecord = async (usageRecord: UsageOutboxRecord) => {
-  try {
-    await removeRecords([usageRecord]);
-  } catch {
-    // A flush on a later panel open sends it as Unfinished.
-  }
+  await safeRun({
+    callerFunction: () => removeRecords([usageRecord]),
+    callerName: "discardUsageRecord",
+    shouldLogErrors: true,
+  });
 };
 
 /**
@@ -215,62 +222,64 @@ export const discardUsageRecord = async (usageRecord: UsageOutboxRecord) => {
  * - A batch that stays unsent (API blocked, offline, rate limited) waits for the next panel open.
  * Never throws.
  */
-export const flushUsageOutbox = async () => {
-  // A failed storage read or write leaves the outbox for the next panel open.
-  try {
-    // Read the outbox records from extension storage, oldest first.
-    const storedEntries = await browserAPI.storage.local.get(null);
-    const outboxRecords = Object.entries(storedEntries)
-      .filter(([storageKey]) => storageKey.startsWith(USAGE_OUTBOX_KEY_PREFIX))
-      .map(([storageKey, storedValue]) => ({ storageKey, usageRecord: storedValue as UsageOutboxRecord }));
-    const malformedStorageKeys = outboxRecords
-      .filter(({ usageRecord }) => !isWellFormedRecord(usageRecord))
-      .map(({ storageKey }) => storageKey);
-    const usageRecords = outboxRecords
-      .map(({ usageRecord }) => usageRecord)
-      .filter(isWellFormedRecord)
-      .sort((firstRecord, secondRecord) => firstRecord.occurredAt.localeCompare(secondRecord.occurredAt));
+export const flushUsageOutbox = () =>
+  safeRun({ callerFunction: sendOutboxBatch, callerName: "flushUsageOutbox", shouldLogErrors: true });
 
-    // Drop the malformed records, the oldest records past the size limit, and the expired ones.
-    const now = Date.now();
-    const overflowRecordCount = Math.max(0, usageRecords.length - MAX_USAGE_OUTBOX_RECORDS);
-    const droppedRecords = usageRecords.filter(
-      (usageRecord, recordIndex) => recordIndex < overflowRecordCount || isExpiredRecord(usageRecord, now)
+/**
+ * Drops, closes and sends the outbox records by the rules of `flushUsageOutbox`. Throws on a
+ * storage failure, which leaves the outbox for the next flush.
+ */
+const sendOutboxBatch = async () => {
+  // Read the outbox records from extension storage, oldest first.
+  const storedEntries = await browserAPI.storage.local.get(null);
+  const outboxRecords = Object.entries(storedEntries)
+    .filter(([storageKey]) => storageKey.startsWith(USAGE_OUTBOX_KEY_PREFIX))
+    .map(([storageKey, storedValue]) => ({ storageKey, usageRecord: storedValue as UsageOutboxRecord }));
+  const malformedStorageKeys = outboxRecords
+    .filter(({ usageRecord }) => !isWellFormedRecord(usageRecord))
+    .map(({ storageKey }) => storageKey);
+  const usageRecords = outboxRecords
+    .map(({ usageRecord }) => usageRecord)
+    .filter(isWellFormedRecord)
+    .sort((firstRecord, secondRecord) => firstRecord.occurredAt.localeCompare(secondRecord.occurredAt));
+
+  // Drop the malformed records, the oldest records past the size limit, and the expired ones.
+  const now = Date.now();
+  const overflowRecordCount = Math.max(0, usageRecords.length - MAX_USAGE_OUTBOX_RECORDS);
+  const droppedRecords = usageRecords.filter(
+    (usageRecord, recordIndex) => recordIndex < overflowRecordCount || isExpiredRecord(usageRecord, now)
+  );
+  const droppedEventIds = new Set(droppedRecords.map(({ eventId }) => eventId));
+  await browserAPI.storage.local.remove([
+    ...malformedStorageKeys,
+    ...droppedRecords.map(({ eventId }) => buildOutboxKey(eventId)),
+  ]);
+
+  // Keep the records whose action can still finish, and close the ones whose panel is gone.
+  const batchRecords = usageRecords
+    .filter(({ eventId, state, occurredAt }) => {
+      const isActionPending =
+        state === USAGE_OUTBOX_RECORD_STATES.AWAITING_STATUS &&
+        now - Date.parse(occurredAt) < MAX_USAGE_ACTION_DURATION_MS;
+      return !droppedEventIds.has(eventId) && !isActionPending;
+    })
+    .slice(0, MAX_USAGE_RECORDS_PER_BATCH)
+    .map((usageRecord) =>
+      usageRecord.state === USAGE_OUTBOX_RECORD_STATES.AWAITING_STATUS
+        ? {
+            ...usageRecord,
+            state: USAGE_OUTBOX_RECORD_STATES.AWAITING_DELIVERY,
+            status: USAGE_EVENT_STATUSES.UNFINISHED,
+          }
+        : usageRecord
     );
-    const droppedEventIds = new Set(droppedRecords.map(({ eventId }) => eventId));
-    await browserAPI.storage.local.remove([
-      ...malformedStorageKeys,
-      ...droppedRecords.map(({ eventId }) => buildOutboxKey(eventId)),
-    ]);
 
-    // Keep the records whose action can still finish, and close the ones whose panel is gone.
-    const batchRecords = usageRecords
-      .filter(({ eventId, state, occurredAt }) => {
-        const isActionPending =
-          state === USAGE_OUTBOX_RECORD_STATES.AWAITING_STATUS &&
-          now - Date.parse(occurredAt) < MAX_USAGE_ACTION_DURATION_MS;
-        return !droppedEventIds.has(eventId) && !isActionPending;
-      })
-      .slice(0, MAX_USAGE_RECORDS_PER_BATCH)
-      .map((usageRecord) =>
-        usageRecord.state === USAGE_OUTBOX_RECORD_STATES.AWAITING_STATUS
-          ? {
-              ...usageRecord,
-              state: USAGE_OUTBOX_RECORD_STATES.AWAITING_DELIVERY,
-              status: USAGE_EVENT_STATUSES.UNFINISHED,
-            }
-          : usageRecord
-      );
-
-    // Save the closed records, then send the batch.
-    if (batchRecords.length === 0) {
-      return;
-    }
-    await saveRecords(batchRecords);
-    await deliverRecords(batchRecords, USAGE_EVENT_DELIVERIES.SENT_LATE);
-  } catch {
-    // The outbox stays as it is for the next panel open.
+  // Save the closed records, then send the batch.
+  if (batchRecords.length === 0) {
+    return;
   }
+  await saveRecords(batchRecords);
+  await deliverRecords(batchRecords, USAGE_EVENT_DELIVERIES.SENT_LATE);
 };
 
 /**
@@ -297,8 +306,8 @@ const buildOutboxKey = (eventId: string) => `${USAGE_OUTBOX_KEY_PREFIX}${eventId
 const isWellFormedRecord = (usageRecord: UsageOutboxRecord) => {
   const { eventId, occurredAt, state } = usageRecord ?? {};
   return (
-    typeof eventId === "string" &&
-    typeof occurredAt === "string" &&
+    isString(eventId) &&
+    isString(occurredAt) &&
     Object.values<string>(USAGE_OUTBOX_RECORD_STATES).includes(state)
   );
 };
@@ -382,6 +391,7 @@ const isFinalResponse = ({ ok, status, headers }: Response) => {
  * Never throws.
  */
 const deliverRecords = async (usageRecords: UsageOutboxRecord[], delivery: UsageEventDelivery) => {
+  // Build one event, or a batch when there are more.
   const eventEntries = usageRecords.map((usageRecord) => buildEventEntry(usageRecord, delivery));
   const clientData = buildClientData();
   const [singleEntry] = eventEntries;
@@ -391,19 +401,23 @@ const deliverRecords = async (usageRecords: UsageOutboxRecord[], delivery: Usage
       : { userData: clientData, events: eventEntries };
 
   // Send the records; keepalive lets the post finish when the panel closes.
-  try {
-    const response = await fetch(USAGE_API_URL, {
-      method: "POST",
-      keepalive: true,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(requestBody),
-    });
+  await safeRun({
+    callerFunction: async () => {
+      // Post the body.
+      const response = await fetch(USAGE_API_URL, {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+      });
 
-    // Drop the records when a resend cannot change the answer.
-    if (isFinalResponse(response)) {
-      await removeRecords(usageRecords);
-    }
-  } catch {
-    // A blocked or unreachable usage API keeps the records for the next panel open.
-  }
+      // Drop the records when a resend cannot change the answer.
+      if (isFinalResponse(response)) {
+        await removeRecords(usageRecords);
+      }
+    },
+    callerName: "deliverRecords",
+    // A blocked or unreachable usage API is expected: the records wait for the next flush, unlogged.
+    shouldLogErrors: false,
+  });
 };
