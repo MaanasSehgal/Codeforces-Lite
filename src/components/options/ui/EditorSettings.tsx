@@ -320,7 +320,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                           });
                         }}
                         className="w-full cursor-pointer bg-gray-100 dark:bg-[#2a2a2a] px-3 py-2 font-medium text-gray-700 dark:text-zinc-100 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                        aria-label="Select tab indent size"
+                        aria-label="Select line number style"
                       >
                         <option value="on">On</option>
                         <option value="relative">Relative</option>
@@ -344,7 +344,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                           });
                         }}
                         className="w-full cursor-pointer bg-gray-100 dark:bg-[#2a2a2a] px-3 py-2 font-medium text-gray-700 dark:text-zinc-100 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                        aria-label="Select tab indent size"
+                        aria-label="Select keybinding mode"
                       >
                         <option value="standard">Standard</option>
                         <option value="vim">Vim</option>
@@ -368,7 +368,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                           });
                         }}
                         className="w-full cursor-pointer bg-gray-100 dark:bg-[#2a2a2a] px-3 py-2 font-medium text-gray-700 dark:text-zinc-100 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                        aria-label="Select tab indent size"
+                        aria-label="Select smooth caret animation setting"
                       >
                         <option value="on">On</option>
                         <option value="explicit">Explicit</option>
