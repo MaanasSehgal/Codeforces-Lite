@@ -2,6 +2,7 @@ import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { EditorSettingsTypes, IVimEditor } from "src/types/types";
 import { DEFAULT_EDITOR_SETTINGS } from "src/data/constants";
 import { initVimMode } from "monaco-vim";
+import { applyEditorFontFamily } from "src/utils/editorFonts";
 
 export const useEditorSettings = (
   editorSettings: EditorSettingsTypes,
@@ -34,33 +35,46 @@ export const useEditorSettings = (
   };
 
   const applyEditorSettings = (): void => {
-    if (!monaco) return;
+    if (!monaco) {
+      return;
+    }
+    const {
+      theme,
+      indentSize,
+      fontFamily,
+      lineWrapping,
+      minimap,
+      lineNumbers,
+      autoSuggestions,
+      cursorSmoothCaretAnimation,
+      cursorStyle,
+      keyBinding,
+    } = editorSettings;
 
-    monaco.editor.setTheme(editorSettings.theme);
-
+    // Apply the theme, indent and font, which Monaco shares across editors and models.
+    monaco.editor.setTheme(theme);
     monaco.editor.getModels().forEach((model) => {
-      model.updateOptions({
-        indentSize: editorSettings.indentSize,
-        tabSize: editorSettings.indentSize,
-      });
+      model.updateOptions({ indentSize, tabSize: indentSize });
     });
+    void applyEditorFontFamily(fontFamily);
 
+    // Apply the per-editor options and the Vim mode.
     monaco.editor.getEditors().forEach((editor) => {
       editor.updateOptions({
-        wordWrap: editorSettings.lineWrapping ? "on" : "off",
+        wordWrap: lineWrapping ? "on" : "off",
         minimap: {
-          enabled: editorSettings.minimap,
+          enabled: minimap,
         },
-        lineNumbers: editorSettings.lineNumbers,
-        quickSuggestions: editorSettings.autoSuggestions,
-        suggestOnTriggerCharacters: editorSettings.autoSuggestions,
-        cursorSmoothCaretAnimation: editorSettings.cursorSmoothCaretAnimation,
-        cursorStyle: editorSettings.cursorStyle || "line",
+        lineNumbers,
+        quickSuggestions: autoSuggestions,
+        suggestOnTriggerCharacters: autoSuggestions,
+        cursorSmoothCaretAnimation,
+        cursorStyle: cursorStyle || "line",
       });
 
       const vimEditor = editor as IVimEditor;
 
-      if (editorSettings.keyBinding == "vim") {
+      if (keyBinding == "vim") {
         if (!vimEditor.vimMode) {
           vimEditor.vimMode = initVimMode(editor, vimEditor.vimStatusRef.current);
         }

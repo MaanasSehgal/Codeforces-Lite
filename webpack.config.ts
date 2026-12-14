@@ -58,6 +58,14 @@ const config: webpack.Configuration = {
         include: /node_modules[\\/]monaco-editor/,
         type: "asset/resource",
       },
+      {
+        test: /\.woff2$/,
+        include: /node_modules[\\/]@fontsource/,
+        type: "asset/resource",
+        generator: {
+          filename: "assets/fonts/[name][ext]",
+        },
+      },
     ],
   },
   plugins: [
