@@ -5,11 +5,12 @@ import "monaco-editor/esm/vs/language/css/monaco.contribution";
 import "monaco-editor/esm/vs/language/json/monaco.contribution";
 import "monaco-editor/esm/vs/editor/contrib/find/browser/findController.js";
 import { CodeEditorProps, EditorSettingsTypes, IVimEditor } from "src/types/types";
-import themesJSON from "../../../../themes/themelist.json";
+import themesJSON from "themes/themelist.json";
 import { useEditorSettings } from "src/utils/hooks/useEditorSettings";
 import { useCFStore } from "src/zustand/useCFStore";
 import { initVimMode } from "monaco-vim";
 import { resolveMonacoLanguage } from "src/utils/languages";
+import { applyEditorFontFamily, getEditorFontStack } from "src/utils/editorFonts";
 
 const editorStyle: React.CSSProperties = {
   height: "250px",
@@ -55,11 +56,13 @@ const CodeEditor = ({
           autoSuggestions,
           cursorSmoothCaretAnimation,
           cursorStyle,
+          fontFamily,
         }: EditorSettingsTypes = getEditorSettings();
         monacoInstanceRef.current = monaco.editor.create(editorRef.current, {
           language: resolveMonacoLanguage(language),
           theme,
           fontSize,
+          fontFamily: getEditorFontStack(fontFamily),
           tabSize: indentSize,
           automaticLayout: true,
           readOnly: false,
@@ -77,6 +80,7 @@ const CodeEditor = ({
         if (templateCode) {
           monacoInstanceRef.current.setValue(templateCode);
         }
+        void applyEditorFontFamily(fontFamily);
       }
 
       if (!monacoInstanceRef.current) {
