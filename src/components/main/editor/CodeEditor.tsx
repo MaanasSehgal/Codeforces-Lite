@@ -1,91 +1,114 @@
-import React, { useEffect, useRef } from 'react';
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
-import 'monaco-editor/esm/vs/language/css/monaco.contribution';
-import 'monaco-editor/esm/vs/language/json/monaco.contribution';
-import 'monaco-editor/esm/vs/editor/contrib/find/browser/findController.js';
-import { CodeEditorProps, EditorSettingsTypes, IVimEditor } from '../../../types/types';
-import themesJSON from '../../../../themes/themelist.json';
-import { useEditorSettings } from '../../../utils/hooks/useEditorSettings';
-import { useCFStore } from '../../../zustand/useCFStore';
-import { initVimMode } from 'monaco-vim';
+import React, { useEffect, useRef } from "react";
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
+import "monaco-editor/esm/vs/language/typescript/monaco.contribution";
+import "monaco-editor/esm/vs/language/css/monaco.contribution";
+import "monaco-editor/esm/vs/language/json/monaco.contribution";
+import "monaco-editor/esm/vs/editor/contrib/find/browser/findController.js";
+import { CodeEditorProps, EditorSettingsTypes, IVimEditor } from "src/types/types";
+import themesJSON from "../../../../themes/themelist.json";
+import { useEditorSettings } from "src/utils/hooks/useEditorSettings";
+import { useCFStore } from "src/zustand/useCFStore";
+import { initVimMode } from "monaco-vim";
+import { resolveMonacoLanguage } from "src/utils/languages";
 
 const editorStyle: React.CSSProperties = {
-    height: '250px',
-    width: '100%',
-    border: '1px solid #ccc',
-    flexGrow: 1,
+  height: "250px",
+  width: "100%",
+  border: "1px solid #ccc",
+  flexGrow: 1,
 };
 
-const CodeEditor = ({ monacoInstanceRef, language, fontSize, templateCode }: CodeEditorProps) => {
-    const editorSettings = useCFStore((state) => state.editorSettings);
-    const setEditorSettings = useCFStore((state) => state.setEditorSettings);
-    const { getEditorSettings, applyEditorSettings } = useEditorSettings(editorSettings, setEditorSettings);
-    const editorRef = useRef<HTMLDivElement>(null);
-    const vimStatusRef = useRef<HTMLDivElement>(null);
+const CodeEditor = ({
+  monacoInstanceRef,
+  language,
+  fontSize,
+  templateCode,
+  onEditorReady,
+}: CodeEditorProps) => {
+  const editorSettings = useCFStore((state) => state.editorSettings);
+  const setEditorSettings = useCFStore((state) => state.setEditorSettings);
+  const { getEditorSettings } = useEditorSettings(editorSettings, setEditorSettings);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const vimStatusRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        const loadThemes = async () => {
-            for (const [themeKey, themeName] of Object.entries(themesJSON)) {
-                try {
-                    const themeData = await import(`../../../../themes/${themeName}.json`);
-                    if (monaco) {
-                        monaco.editor.defineTheme(themeKey, themeData.default);
-                        // console.log(`Theme ${themeKey} loaded.`);
-                    }
-                } catch (error) {
-                    // console.error(`Failed to load theme ${themeKey}:`, error);
-                }
-            }
+  useEffect(() => {
+    const loadThemes = async () => {
+      for (const [themeKey, themeName] of Object.entries(themesJSON)) {
+        try {
+          const themeData = await import(`../../../../themes/${themeName}.json`);
+          if (monaco) {
+            monaco.editor.defineTheme(themeKey, themeData.default);
+            // console.log(`Theme ${themeKey} loaded.`);
+          }
+        } catch (error) {
+          // console.error(`Failed to load theme ${themeKey}:`, error);
+        }
+      }
 
-            if (editorRef.current && !monacoInstanceRef.current) {
-                const editorSettings:EditorSettingsTypes = getEditorSettings();
-                monacoInstanceRef.current = monaco.editor.create(editorRef.current, {
-                    language: language,
-                    theme: editorSettings.theme,
-                    fontSize: fontSize,
-                    fontFamily: editorSettings.fontFamily,
-                    tabSize: editorSettings.indentSize,
-                    automaticLayout: true,
-                    readOnly: false,
-                    wordWrap: editorSettings.lineWrapping ? 'on' : 'off',
-                    minimap: {
-                        enabled: editorSettings.minimap
-                    },
-                    lineNumbers: editorSettings.lineNumbers,
-                    suggestOnTriggerCharacters: editorSettings.autoSuggestions,
-                    quickSuggestions: editorSettings.autoSuggestions,
-                    cursorSmoothCaretAnimation: editorSettings.cursorSmoothCaretAnimation,
-                    cursorStyle: editorSettings.cursorStyle || 'line',
-                });
+      if (editorRef.current && !monacoInstanceRef.current) {
+        const {
+          theme,
+          indentSize,
+          lineWrapping,
+          minimap,
+          lineNumbers,
+          autoSuggestions,
+          cursorSmoothCaretAnimation,
+          cursorStyle,
+        }: EditorSettingsTypes = getEditorSettings();
+        monacoInstanceRef.current = monaco.editor.create(editorRef.current, {
+          language: resolveMonacoLanguage(language),
+          theme,
+          fontSize,
+          tabSize: indentSize,
+          automaticLayout: true,
+          readOnly: false,
+          wordWrap: lineWrapping ? "on" : "off",
+          minimap: {
+            enabled: minimap,
+          },
+          lineNumbers,
+          suggestOnTriggerCharacters: autoSuggestions,
+          quickSuggestions: autoSuggestions,
+          cursorSmoothCaretAnimation,
+          cursorStyle: cursorStyle || "line",
+        });
 
-                if (templateCode) {
-                    monacoInstanceRef.current.setValue(templateCode);
-                }
-            }
+        if (templateCode) {
+          monacoInstanceRef.current.setValue(templateCode);
+        }
+      }
 
-            const vimEditor = monacoInstanceRef.current! as IVimEditor
-            vimEditor.vimStatusRef = vimStatusRef;
+      if (!monacoInstanceRef.current) {
+        return;
+      }
 
-            applyEditorSettings();
-        };
+      const vimEditor = monacoInstanceRef.current as IVimEditor;
+      vimEditor.vimStatusRef = vimStatusRef;
 
-        loadThemes();
+      if (editorSettings.keyBinding == "vim") {
+        vimEditor.vimMode = initVimMode(monacoInstanceRef.current, vimStatusRef.current);
+      }
 
-        return () => {
-            if (monacoInstanceRef.current) {
-                monacoInstanceRef.current.dispose();
-                monacoInstanceRef.current = null;
-            }
-        };
-    }, []);
+      onEditorReady?.();
+    };
 
-    return (
-        <div className={`flex flex-col h-full w-full`}>
-            <div className='h-full w-full z-0' ref={editorRef} style={editorStyle}></div>
-            <div ref={vimStatusRef} />
-        </div>
-    );
-}
+    loadThemes();
+
+    return () => {
+      if (monacoInstanceRef.current) {
+        monacoInstanceRef.current.dispose();
+        monacoInstanceRef.current = null;
+      }
+    };
+  }, []);
+
+  return (
+    <div className={`flex flex-col h-full w-full`}>
+      <div className="h-full w-full z-0" ref={editorRef} style={editorStyle}></div>
+      <div ref={vimStatusRef} />
+    </div>
+  );
+};
 
 export default CodeEditor;

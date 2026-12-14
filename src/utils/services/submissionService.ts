@@ -1,78 +1,135 @@
-import { isProduction } from "../../data/constants";
-import { getProblemName } from "../dom/getProblemName";
-import { getProblemUrl } from "../dom/getProblemUrl";
-import { getUserId } from "../dom/getUserId";
-import { usageDataHelper } from "../usageDataHelper";
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { browserAPI } from "../browser/browserDetect";
+import { toast } from "sonner";
+import { editorNotLoadedMessage, isProduction } from "src/data/constants";
+import { getProblemName } from "src/utils/dom/getProblemName";
+import { getProblemUrl } from "src/utils/dom/getProblemUrl";
+import { getUserId } from "src/utils/dom/getUserId";
+import {
+  discardUsageRecord,
+  finishUsageRecord,
+  startUsageRecord,
+  USAGE_EVENT_KINDS,
+  USAGE_EVENT_STATUSES,
+} from "src/utils/services/usageService";
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
+import { browserAPI } from "src/utils/browser/browserDetect";
+import { getLanguageLabel, selectLanguageInTab } from "src/utils/languages";
 
-export const handleSubmission = async (editor: monaco.editor.IStandaloneCodeEditor | null, setIsSubmitting: (isSubmitting: boolean) => void, language: string, testCases: any) => {
-    if(!editor) {
-        alert("Wait for editor to load");
-        return;
-    }
+// Reported back by the injected function, which runs in the Codeforces page where sonner
+// does not exist, so the panel raises the toast for whatever the page found missing.
+type SubmissionOutcome =
+  "submitted" | "fileInputMissing" | "submitButtonMissing" | "injectionFailed";
 
-    if (!navigator.onLine) {
-        alert("You are offline. Please check your internet connection before submitting the code.");
-        return;
-    }
-    const problemUrl = await getProblemUrl();
-    const problemName = await getProblemName();
-    problemName;
-    problemUrl;
-    const userId = await getUserId();
-    
-    if(userId.includes("Unknown")) {
-        alert("Please login to submit code");
-        return;
-    }
-    
-    setIsSubmitting(true);
-    const editorValue = editor.getValue();
-    let [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
+const submissionFailureMessages: Record<Exclude<SubmissionOutcome, "submitted">, string> = {
+  fileInputMissing: "Couldn't find the Codeforces file upload field on this page",
+  submitButtonMissing: "Couldn't find the Codeforces submit button on this page",
+  injectionFailed: "Couldn't reach the Codeforces tab to submit. Reload the problem page.",
+};
 
-    const result = await new Promise((resolve) => {
-        browserAPI.scripting.executeScript({
-            target: { tabId: tab.id! },
-            func: function(codeToSubmit) {
-                return new Promise((resolveInner) => {
-                    const blob = new Blob([codeToSubmit], { type: 'text/plain' });
-                    const file = new File([blob], 'solution.txt', { type: 'text/plain' });
-                    const dataTransfer = new DataTransfer();
-                    dataTransfer.items.add(file);
-                    
-                    const fileInput = document.querySelector('input[type="file"][name="sourceFile"]') as HTMLInputElement;
-                    if (!fileInput) {
-                        resolveInner(false);
-                        alert("File input not found!");
-                        return;
-                    }
+export const handleSubmission = async (
+  editor: monaco.editor.IStandaloneCodeEditor | null,
+  setIsSubmitting: (isSubmitting: boolean) => void,
+  language: string
+) => {
+  if (!editor) {
+    toast(editorNotLoadedMessage);
+    return;
+  }
 
-                    fileInput.files = dataTransfer.files;
-                    fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+  const problemUrl = await getProblemUrl();
+  const problemName = await getProblemName();
+  problemName;
+  problemUrl;
+  const userId = await getUserId();
 
-                    setTimeout(() => {
-                        const submitButton = document.querySelector('#sidebarSubmitButton') as HTMLInputElement;
-                        if (submitButton) {
-                            submitButton.click();
-                            resolveInner(true);
-                        } else {
-                            resolveInner(false);
-                            alert("Submit button not found!");
-                        }
-                    }, 200);
-                });
-            },
-            args: [editorValue]
-        }, (results) => {
-            resolve(results[0].result);
-        });
-    });
+  if (userId.includes("Unknown")) {
+    toast.error("Please login to Codeforces to submit code");
+    return;
+  }
 
-    if (result && isProduction) {
-        await usageDataHelper(language, testCases, userId).handleUsageData(editorValue, problemUrl, "SUBMIT", problemName);
-    } else {
-    }
+  setIsSubmitting(true);
+  const editorValue = editor.getValue();
+  let [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
 
+  // Submit only under the editor's language, never under whatever the page had selected.
+  const selectedLanguageName = await selectLanguageInTab(tab.id!, language);
+  if (!selectedLanguageName) {
+    toast.error(
+      `Codeforces does not offer ${getLanguageLabel(language)} for this problem. Pick another language.`
+    );
     setIsSubmitting(false);
+    return;
+  }
+
+  // Record the submit before the click, so a closed panel still counts it.
+  const submitRecord = isProduction
+    ? await startUsageRecord(USAGE_EVENT_KINDS.CODEFORCES_SUBMISSION, {
+        handle: userId,
+        language,
+        problemUrl,
+        problemName,
+        code: editorValue,
+      })
+    : null;
+
+  const submissionOutcome = await new Promise<SubmissionOutcome>((resolve) => {
+    browserAPI.scripting.executeScript(
+      {
+        target: { tabId: tab.id! },
+        func: function (codeToSubmit) {
+          return new Promise<SubmissionOutcome>((resolveInner) => {
+            const blob = new Blob([codeToSubmit], { type: "text/plain" });
+            const file = new File([blob], "solution.txt", { type: "text/plain" });
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+
+            const fileInput = document.querySelector(
+              'input[type="file"][name="sourceFile"]'
+            ) as HTMLInputElement | null;
+            if (!fileInput) {
+              resolveInner("fileInputMissing");
+              return;
+            }
+
+            fileInput.files = dataTransfer.files;
+            fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+
+            setTimeout(() => {
+              const submitButton = document.querySelector(
+                "#sidebarSubmitButton"
+              ) as HTMLInputElement | null;
+              if (!submitButton) {
+                resolveInner("submitButtonMissing");
+                return;
+              }
+              submitButton.click();
+              resolveInner("submitted");
+            }, 200);
+          });
+        },
+        args: [editorValue],
+      },
+      // An uninjectable tab leaves the results array empty, and reading through it would
+      // throw here and leave the promise pending, which locks the submit button forever.
+      (injectionResults) => {
+        const reportedOutcome = injectionResults?.[0]?.result as SubmissionOutcome | undefined;
+        resolve(reportedOutcome ?? "injectionFailed");
+      }
+    );
+  });
+
+  if (submissionOutcome !== "submitted") {
+    toast.error(submissionFailureMessages[submissionOutcome]);
+    if (submitRecord) {
+      void discardUsageRecord(submitRecord);
+    }
+    setIsSubmitting(false);
+    return;
+  }
+
+  // Send the submit without a wait: the button never waits for the usage API.
+  if (submitRecord) {
+    void finishUsageRecord(submitRecord, USAGE_EVENT_STATUSES.SUBMITTED);
+  }
+
+  setIsSubmitting(false);
 };
