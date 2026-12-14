@@ -98,6 +98,8 @@ export interface EditorSettingsTypes {
   keyBinding: KeyBinding;
   cursorSmoothCaretAnimation: CursorSmoothCaretAnimation;
   cursorStyle: CursorStyle;
+  // A key of `EDITOR_FONT_FAMILY_OPTIONS`. Settings saved before the font setting have none.
+  fontFamily?: string;
 }
 
 export interface IVimEditor extends monaco.editor.IStandaloneCodeEditor {

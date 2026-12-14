@@ -26,6 +26,12 @@
     "zip:firefox": "npm run ensure-releases-dir && cd dist/firefox && bestzip ../../extension-releases/codeforces-lite-firefox-v$npm_package_version.zip *"
   },
   "dependencies": {
+    "@fontsource/cascadia-code": "^5.3.1",
+    "@fontsource/fira-code": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/roboto-mono": "^5.3.1",
+    "@fontsource/source-code-pro": "^5.3.2",
+    "@fontsource/ubuntu-mono": "^5.3.1",
     "@monaco-editor/react": "^4.7.0",
     "@types/chrome": "^0.0.272",
     "framer-motion": "^11.11.8",

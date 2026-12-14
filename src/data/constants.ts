@@ -62,6 +62,11 @@ int main() {
 }
 `;
 
+/**
+ * The editor font a user gets until they pick one: the Monaco font of their platform.
+ */
+export const DEFAULT_EDITOR_FONT_FAMILY = "default";
+
 export const DEFAULT_EDITOR_SETTINGS: EditorSettingsTypes = {
   indentSize: 4,
   theme: "vs-dark",
@@ -72,6 +77,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettingsTypes = {
   keyBinding: "standard",
   cursorSmoothCaretAnimation: "off",
   cursorStyle: "line",
+  fontFamily: DEFAULT_EDITOR_FONT_FAMILY,
 };
 
 export const DEFAULT_SHORTCUT_SETTINGS: ShortcutSettings = {
