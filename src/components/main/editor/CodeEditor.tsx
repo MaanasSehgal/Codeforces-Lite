@@ -63,6 +63,7 @@ const CodeEditor = ({
           theme,
           fontSize,
           fontFamily: getEditorFontStack(fontFamily),
+          fontLigatures: true,
           tabSize: indentSize,
           automaticLayout: true,
           readOnly: false,
