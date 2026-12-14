@@ -14,6 +14,7 @@ import CodeEditor from "src/components/main/editor/CodeEditor";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { PREVIEW_CODE } from "src/data/constants";
 import { formatCode } from "src/utils/helper";
+import { EDITOR_FONT_FAMILY_OPTIONS, resolveEditorFontFamily } from "src/utils/editorFonts";
 
 interface EditorSettingsProps {
   isOpen: boolean;
@@ -31,6 +32,18 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
     setEditorSettings
   );
   const { language, fontSize } = useCFStore();
+  const {
+    indentSize = 4,
+    theme,
+    fontFamily,
+    lineNumbers = "on",
+    keyBinding = "standard",
+    cursorSmoothCaretAnimation = "off",
+    cursorStyle = "line",
+    autoSuggestions,
+    minimap,
+    lineWrapping,
+  } = editorSettings;
 
   useEffect(() => {
     if (isOpen) {
@@ -121,7 +134,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                         Indent Size
                       </label>
                       <select
-                        value={editorSettings.indentSize || 4}
+                        value={indentSize}
                         onChange={(e) => {
                           setEditorSettings({
                             ...editorSettings,
@@ -147,7 +160,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                         Editor Theme
                       </label>
                       <select
-                        value={editorSettings.theme}
+                        value={theme}
                         onChange={(e) => {
                           setEditorSettings({ ...editorSettings, theme: e.target.value });
                         }}
@@ -166,6 +179,29 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                       </select>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                         Color scheme for the code editor
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Font Family
+                      </label>
+                      <select
+                        value={resolveEditorFontFamily(fontFamily)}
+                        onChange={({ target }) => {
+                          setEditorSettings({ ...editorSettings, fontFamily: target.value });
+                        }}
+                        className="w-full cursor-pointer bg-gray-100 dark:bg-[#2a2a2a] px-3 py-2 font-medium text-gray-700 dark:text-zinc-100 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                        aria-label="Select editor font family"
+                      >
+                        {EDITOR_FONT_FAMILY_OPTIONS.map(({ value, label }) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        Font for the code editor
                       </p>
                     </div>
                   </div>
@@ -190,14 +226,14 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                               <input
                                 type="checkbox"
                                 className="sr-only"
-                                checked={editorSettings.autoSuggestions}
+                                checked={autoSuggestions}
                                 onChange={() => handleToggle("autoSuggestions")}
                               />
                               <div
-                                className={`block w-11 h-6 rounded-full transition-colors ${editorSettings.autoSuggestions ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-600"}`}
+                                className={`block w-11 h-6 rounded-full transition-colors ${autoSuggestions ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-600"}`}
                               ></div>
                               <div
-                                className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${editorSettings.autoSuggestions ? "transform translate-x-5" : ""}`}
+                                className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${autoSuggestions ? "transform translate-x-5" : ""}`}
                               ></div>
                             </div>
                             <span className="ml-3 text-gray-700 dark:text-gray-300 font-medium">
@@ -219,14 +255,14 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                               <input
                                 type="checkbox"
                                 className="sr-only"
-                                checked={editorSettings.minimap}
+                                checked={minimap}
                                 onChange={() => handleToggle("minimap")}
                               />
                               <div
-                                className={`block w-11 h-6 rounded-full transition-colors ${editorSettings.minimap ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-600"}`}
+                                className={`block w-11 h-6 rounded-full transition-colors ${minimap ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-600"}`}
                               ></div>
                               <div
-                                className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${editorSettings.minimap ? "transform translate-x-5" : ""}`}
+                                className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${minimap ? "transform translate-x-5" : ""}`}
                               ></div>
                             </div>
                             <span className="ml-3 text-gray-700 dark:text-gray-300 font-medium">
@@ -248,14 +284,14 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                               <input
                                 type="checkbox"
                                 className="sr-only"
-                                checked={editorSettings.lineWrapping}
+                                checked={lineWrapping}
                                 onChange={() => handleToggle("lineWrapping")}
                               />
                               <div
-                                className={`block w-11 h-6 rounded-full transition-colors ${editorSettings.lineWrapping ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-600"}`}
+                                className={`block w-11 h-6 rounded-full transition-colors ${lineWrapping ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-600"}`}
                               ></div>
                               <div
-                                className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${editorSettings.lineWrapping ? "transform translate-x-5" : ""}`}
+                                className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${lineWrapping ? "transform translate-x-5" : ""}`}
                               ></div>
                             </div>
                             <span className="ml-3 text-gray-700 dark:text-gray-300 font-medium">
@@ -276,7 +312,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                         Line Numbers
                       </label>
                       <select
-                        value={editorSettings.lineNumbers || "on"}
+                        value={lineNumbers}
                         onChange={(e) => {
                           setEditorSettings({
                             ...editorSettings,
@@ -300,7 +336,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                         Keybinding
                       </label>
                       <select
-                        value={editorSettings.keyBinding || "standard"}
+                        value={keyBinding}
                         onChange={(e) => {
                           setEditorSettings({
                             ...editorSettings,
@@ -323,7 +359,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                         Cursor Smooth Caret Animation
                       </label>
                       <select
-                        value={editorSettings.cursorSmoothCaretAnimation || "off"}
+                        value={cursorSmoothCaretAnimation}
                         onChange={(e) => {
                           setEditorSettings({
                             ...editorSettings,
@@ -348,7 +384,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
                         Cursor Style
                       </label>
                       <select
-                        value={editorSettings.cursorStyle || "line"}
+                        value={cursorStyle}
                         onChange={(e) => {
                           setEditorSettings({
                             ...editorSettings,
