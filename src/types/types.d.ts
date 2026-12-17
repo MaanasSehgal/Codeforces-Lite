@@ -24,6 +24,8 @@ export interface TopBarProps {
   handleRedirectToLatestSubmission: () => void;
   currentSlug: string | null;
   isRunning: boolean;
+  /** True while any problem has a run in flight. One run at a time, so Run stays off. */
+  isRunBusy: boolean;
   isSubmitting: boolean;
   runCode: () => void;
   testCases: TestCase[];

@@ -41,6 +41,9 @@ export const shortcutAccessRestrictionMessage =
 // Run and submit both need the Monaco instance, which mounts a moment after the panel does.
 export const editorNotLoadedMessage = "Wait for the editor to load";
 
+// Tooltip of the disabled Run button on a problem while another problem has a run in flight.
+export const runOnOtherProblemMessage = "A run is in progress on another problem";
+
 export const PREVIEW_CODE = `#include <bits/stdc++.h>
 using namespace std;
 

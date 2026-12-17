@@ -16,6 +16,15 @@ export const useTestCases = () => {
     }
   };
 
+  /**
+   * Asks the page for the samples of a problem with none saved. The panel shows no cases
+   * until they arrive, so the previous problem's cases never sit under the new problem.
+   */
+  const requestSamplesOfNewProblem = () => {
+    setTestCases({ ErrorMessage: "", testCases: [] });
+    requestTestCases();
+  };
+
   const loadTestCases = ({ slug }: { slug: string }) => {
     const oldTestCase: TestCaseArray = getSavedTestCases(slug) || {
       ErrorMessage: "",
@@ -23,7 +32,7 @@ export const useTestCases = () => {
     };
 
     if (!oldTestCase.testCases || oldTestCase.testCases.length === 0) {
-      requestTestCases();
+      requestSamplesOfNewProblem();
       return;
     }
 
@@ -32,7 +41,7 @@ export const useTestCases = () => {
     );
 
     if (allEmpty) {
-      requestTestCases();
+      requestSamplesOfNewProblem();
       return;
     }
 

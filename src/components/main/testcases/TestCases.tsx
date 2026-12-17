@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TestCase } from "src/types/types";
 import { MAX_TEST_CASES } from "src/data/constants";
-import { useCFStore } from "src/zustand/useCFStore";
+import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { CircleX, Plus, Copy, Check, RotateCcw, Terminal, LoaderCircle } from "lucide-react";
 import TestCaseNotAccess from "./TestCaseNotAccess";
 import { browserAPI } from "src/utils/browser/browserDetect";
@@ -11,7 +11,7 @@ const TestCases = () => {
   const currentSlug = useCFStore((state) => state.currentSlug);
   const testCases = useCFStore((state) => state.testCases);
   const setTestCases = useCFStore((state) => state.setTestCases);
-  const isRunning = useCFStore((state) => state.isRunning);
+  const isRunning = useCFStore(selectIsRunningHere);
   const [copied, setCopied] = useState<{
     input: boolean;
     expectedOutput: boolean;

@@ -14,6 +14,7 @@ import { ShortcutSettings, TopBarProps } from "src/types/types";
 import React, { useEffect, useState, useRef } from "react";
 import { useCFStore } from "src/zustand/useCFStore";
 import { normalizeShortcut } from "src/utils/helper";
+import { runOnOtherProblemMessage } from "src/data/constants";
 import Timer from "./CodeTimer";
 
 const TopBar: React.FC<TopBarProps> = ({
@@ -28,6 +29,7 @@ const TopBar: React.FC<TopBarProps> = ({
   handleRedirectToLatestSubmission,
   currentSlug,
   isRunning,
+  isRunBusy,
   isSubmitting,
   runCode,
   testCases,
@@ -49,6 +51,8 @@ const TopBar: React.FC<TopBarProps> = ({
     format: normalizeShortcut(shortcutSettings.format),
   });
   const SHOW_DURATION_MS = 4000;
+  const isRunDisabled = !currentSlug || isRunBusy || testCases.length === 0;
+  const runTitle = isRunBusy && !isRunning ? runOnOtherProblemMessage : undefined;
 
   useEffect(() => {
     const handleOnline = () => {
@@ -253,12 +257,13 @@ const TopBar: React.FC<TopBarProps> = ({
         <div className="center-buttons">
           <div className="relative inline-flex shadow-sm">
             <button
-              disabled={!currentSlug || isRunning || testCases.length === 0}
+              disabled={isRunDisabled}
+              title={runTitle}
               onClick={runCode}
               onMouseEnter={() => setShowRunTooltip(true)}
               onMouseLeave={() => setShowRunTooltip(false)}
               className={`
-                                ${(!currentSlug || isRunning || testCases.length === 0) && "cursor-not-allowed"}
+                                ${isRunDisabled && "cursor-not-allowed"}
                                 h-7 px-3
                                 text-white text-sm font-medium
                                 bg-blue-500 hover:bg-blue-600
