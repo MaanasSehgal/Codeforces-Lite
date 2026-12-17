@@ -6,18 +6,33 @@ let customStyleElement;
 // The browser PDF viewer is not a Codeforces page, so the dark theme never applies to it.
 const isNonHtmlDocument = document.contentType !== "text/html";
 
-// The header logo is found by title, alt or header link, never by file name: sponsors change the file.
-const DARK_LOGO_SELECTOR = 'img[title="Codeforces"], img[alt="Codeforces"], #header a[href="/"] img';
+/**
+ * Selectors of the Codeforces header logo, never a file name: sponsors change the file.
+ * - HEADER: the logo link inside the page header. It wins when present.
+ * - LOOSE: any image titled or named Codeforces. It is the fallback for other headers.
+ */
+const DARK_LOGO_HEADER_SELECTOR = '#header a[href="/"] img';
+const DARK_LOGO_LOOSE_SELECTOR = 'img[title="Codeforces"], img[alt="Codeforces"]';
 
-// Channel value (0 to 255) of the logo text on the dark header.
+/** Channel value (0 to 255) of the logo text on the dark header. */
 const DARK_LOGO_TEXT_LIGHTNESS = 240;
 
-// Colors with a chroma below this value count as white, gray or black.
+/** Colors with a chroma below this value count as white, gray or black. */
 const DARK_LOGO_CHROMA_RANGE = 80;
 
-let darkLogoSource;
-let darkLogoOverlay;
-let darkLogoResizeObserver;
+/** Largest logo, in pixels, that the pixel conversion accepts. A larger image keeps the real logo. */
+const DARK_LOGO_MAX_PIXELS = 1000000;
+
+/**
+ * The dark logo on the page, or undefined when it is off.
+ * - source: the real logo, hidden while the copy shows.
+ * - overlay: the copy. Undefined while it builds.
+ * - cleanups: functions that stop what keeps the copy aligned.
+ */
+let darkLogo;
+
+/** Counts every removal. A build that started before a removal must not mount its copy. */
+let darkLogoRunId = 0;
 
 const injectDarkModeCSS = () => {
   if (isNonHtmlDocument) {
@@ -236,6 +251,7 @@ const removeSortToggleImgInvert = () => {
  * @returns {number[]} The red, green, blue and alpha channels, each 0 to 255.
  */
 const convertLogoPixel = (red, green, blue) => {
+  // Weigh the pixel between white or gray text and a colored shape.
   const lowest = Math.min(red, green, blue);
   const chroma = Math.max(red, green, blue) - lowest;
   const neutralWeight = Math.max(0, 1 - chroma / DARK_LOGO_CHROMA_RANGE);
@@ -253,6 +269,8 @@ const convertLogoPixel = (red, green, blue) => {
     const coloredChannel = Math.min(255, Math.max(0, (channel - (1 - alpha) * 255) / alpha));
     return neutralWeight * DARK_LOGO_TEXT_LIGHTNESS + (1 - neutralWeight) * coloredChannel;
   });
+
+  // Return the pixel with its alpha as a channel.
   return [convertedRed, convertedGreen, convertedBlue, alpha * 255];
 };
 
@@ -270,8 +288,13 @@ const buildDarkLogoUrl = async (sourceUrl) => {
   logoImage.src = sourceUrl;
   await logoImage.decode();
 
-  // Draw the logo on white, the background that the light mode logo expects.
+  // Keep a very large image as it is.
   const { naturalWidth, naturalHeight } = logoImage;
+  if (naturalWidth * naturalHeight > DARK_LOGO_MAX_PIXELS) {
+    throw new Error("The Codeforces logo is too large to convert.");
+  }
+
+  // Draw the logo on white, the background that the light mode logo expects.
   const canvas = document.createElement("canvas");
   canvas.width = naturalWidth;
   canvas.height = naturalHeight;
@@ -288,13 +311,31 @@ const buildDarkLogoUrl = async (sourceUrl) => {
   }
   canvasContext.putImageData(logoPixels, 0, 0);
 
+  // Return the copy as an image URL.
   return canvas.toDataURL("image/png");
 };
 
-/** Moves the dark logo over the real logo. The real logo keeps the layout space. */
-const placeDarkLogoOverlay = () => {
-  const { left, top, width, height } = darkLogoSource.getBoundingClientRect();
-  Object.assign(darkLogoOverlay.style, {
+/**
+ * Keeps the dark logo over the real logo. Rebuilds the copy when the page replaced the real logo.
+ * Does nothing while the copy is off or still building.
+ */
+const alignDarkLogo = () => {
+  // Skip while the copy is off or still building.
+  if (!darkLogo?.overlay) {
+    return;
+  }
+
+  // A replaced header leaves a detached logo, so the copy needs a new real logo.
+  const { source, overlay } = darkLogo;
+  if (!source.isConnected) {
+    removeDarkModeLogo();
+    applyDarkModeLogo();
+    return;
+  }
+
+  // Cover the real logo in document coordinates.
+  const { left, top, width, height } = source.getBoundingClientRect();
+  Object.assign(overlay.style, {
     left: `${left + window.scrollX}px`,
     top: `${top + window.scrollY}px`,
     width: `${width}px`,
@@ -302,57 +343,94 @@ const placeDarkLogoOverlay = () => {
   });
 };
 
-/** Removes the dark logo and shows the real logo again. */
+/** Removes the dark logo, stops any build in progress and shows the real logo again. */
 const removeDarkModeLogo = () => {
-  darkLogoSource?.classList.remove("dark-mode-logo-source");
-  darkLogoOverlay?.remove();
-  darkLogoResizeObserver?.disconnect();
-  darkLogoSource = undefined;
-  darkLogoOverlay = undefined;
-  darkLogoResizeObserver = undefined;
+  // Stop any build in progress.
+  darkLogoRunId += 1;
+  if (!darkLogo) {
+    return;
+  }
+
+  // Show the real logo and drop the copy.
+  const { source, overlay, cleanups } = darkLogo;
+  source.classList.remove("dark-mode-logo-source");
+  overlay?.remove();
+  cleanups.forEach((cleanup) => cleanup());
+  darkLogo = undefined;
+};
+
+/**
+ * Starts every trigger that keeps the copy over the real logo: layout size, page changes,
+ * window size, web fonts and the real logo load.
+ * Stores the functions that stop them in the dark logo state.
+ */
+const keepDarkLogoAligned = () => {
+  const { source, cleanups } = darkLogo;
+  const resizeObserver = new ResizeObserver(alignDarkLogo);
+  resizeObserver.observe(source);
+  resizeObserver.observe(document.body);
+  const mutationObserver = new MutationObserver(alignDarkLogo);
+  mutationObserver.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("resize", alignDarkLogo);
+  source.addEventListener("load", alignDarkLogo);
+  document.fonts.ready.then(alignDarkLogo);
+  cleanups.push(
+    () => resizeObserver.disconnect(),
+    () => mutationObserver.disconnect(),
+    () => window.removeEventListener("resize", alignDarkLogo),
+    () => source.removeEventListener("load", alignDarkLogo)
+  );
 };
 
 /**
  * Shows the Codeforces header logo in its true colors on the dark header.
  * The real logo stays in the page, invisible, and a processed copy sits above the filtered body.
- * Does nothing when the page has no logo. The real logo stays visible when the copy cannot be built.
+ * Does nothing when the dark style is not on the page or the page has no logo.
+ * The real logo stays visible, with the page image filter, when the copy cannot be built.
  */
 const applyDarkModeLogo = async () => {
-  if (isNonHtmlDocument || darkLogoSource) {
+  // A late DOM ready callback can arrive after the theme switched to light.
+  if (isNonHtmlDocument || darkLogo || !styleElement?.isConnected) {
+    return;
+  }
+
+  // Find the real logo.
+  const logoSource = document.querySelector(DARK_LOGO_HEADER_SELECTOR) ?? document.querySelector(DARK_LOGO_LOOSE_SELECTOR);
+  if (!logoSource) {
     return;
   }
 
   // Hide the real logo at once so it never shows with the page filter.
-  const logoSource = document.querySelector(DARK_LOGO_SELECTOR);
-  if (!logoSource) {
-    return;
-  }
+  const runId = darkLogoRunId;
   const { classList, currentSrc, src } = logoSource;
-  darkLogoSource = logoSource;
+  darkLogo = { source: logoSource, overlay: undefined, cleanups: [] };
   classList.add("dark-mode-logo-source");
 
+  // Swap in the copy once it is built.
   try {
     const darkLogoUrl = await buildDarkLogoUrl(currentSrc || src);
 
-    // The theme was switched off while the copy was building.
-    if (darkLogoSource !== logoSource) {
+    // The theme switched off, or a newer build started, while this copy was building.
+    if (runId !== darkLogoRunId) {
       return;
     }
 
     // Place the copy above the body, which holds the page filter.
-    darkLogoOverlay = document.createElement("img");
-    darkLogoOverlay.className = "dark-mode-logo-overlay";
-    darkLogoOverlay.alt = "";
-    darkLogoOverlay.src = darkLogoUrl;
-    document.documentElement.appendChild(darkLogoOverlay);
-    placeDarkLogoOverlay();
+    const overlay = document.createElement("img");
+    overlay.className = "dark-mode-logo-overlay";
+    overlay.alt = "";
+    overlay.src = darkLogoUrl;
+    darkLogo.overlay = overlay;
+    document.documentElement.appendChild(overlay);
 
-    // Keep the copy over the real logo when the layout changes.
-    darkLogoResizeObserver = new ResizeObserver(placeDarkLogoOverlay);
-    darkLogoResizeObserver.observe(logoSource);
-    darkLogoResizeObserver.observe(document.body);
+    // Keep the copy over the real logo when the page changes.
+    keepDarkLogoAligned();
+    alignDarkLogo();
   } catch (error) {
-    console.error(error);
-    removeDarkModeLogo();
+    // A newer run owns the state, so only the current run falls back to the real logo.
+    if (runId === darkLogoRunId) {
+      console.warn(error);
+      removeDarkModeLogo();
+    }
   }
 };
