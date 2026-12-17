@@ -5,6 +5,7 @@ import { useCFStore } from "src/zustand/useCFStore";
 import { CircleX, Plus, Copy, Check, RotateCcw, Terminal, LoaderCircle } from "lucide-react";
 import TestCaseNotAccess from "./TestCaseNotAccess";
 import { browserAPI } from "src/utils/browser/browserDetect";
+import FeedbackCard from "src/components/feedback/FeedbackCard";
 
 const TestCases = () => {
   const [selectedTab, setSelectedTab] = useState<number>(0);
@@ -218,6 +219,8 @@ const TestCases = () => {
             </h2>
             {getStatusMessage()}
           </div>
+
+          <FeedbackCard />
 
           <div className="flex gap-2 mb-2 pr-3 py-3 overflow-x-auto whitespace-nowrap">
             {testCases.testCases.map((_, index) => (
