@@ -183,7 +183,7 @@ const TestCases = () => {
         <TestCaseNotAccess />
       ) : (
         <div className="w-full dark:bg-[#111111] p-4 rounded-md overflow-auto">
-          <div className="w-full flex flex-col gap-2 border-b border-gray-500 text-xl text-black dark:text-white py-2 px-2">
+          <div className="w-full flex flex-col gap-2 border-b border-gray-200 dark:border-zinc-700 text-xl text-black dark:text-white py-2 px-2">
             <h2 className="flex justify-between items-center font-[600]">
               <div className="flex items-center justify-center gap-2">
                 {isRunning ? (

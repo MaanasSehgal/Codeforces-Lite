@@ -45,7 +45,7 @@ const ApiSettings: React.FC = () => {
 
   return (
     <motion.div
-      className="w-full py-4 max-w-3xl mx-auto border-t-2 border-zinc-800"
+      className="w-full py-4 max-w-3xl mx-auto border-t border-gray-200 dark:border-zinc-700"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
