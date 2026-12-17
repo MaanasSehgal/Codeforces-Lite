@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useCFStore } from "src/zustand/useCFStore";
+import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { formatCode, getSlug } from "src/utils/helper";
 import { getSavedCode } from "src/utils/storage/codeStorage";
 import { useCodePersistence } from "src/utils/hooks/useCodePersistence";
@@ -14,7 +14,11 @@ import { useTabEvents } from "src/utils/hooks/useTabEvents";
 import { handleSubmission } from "src/utils/services/submissionService";
 import { initializeStorage } from "src/utils/services/storageService";
 import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
-import { accessRestrictionMessage, shortcutAccessRestrictionMessage } from "src/data/constants";
+import {
+  accessRestrictionMessage,
+  runOnOtherProblemMessage,
+  shortcutAccessRestrictionMessage,
+} from "src/data/constants";
 import CodeEditor from "./editor/CodeEditor";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
@@ -60,7 +64,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
   const pressedKeysRef = useRef<Set<string>>(new Set());
   // Reset on keyup so holding the shortcut down for a no-op action doesn't spam a toast.
   const hasShownAccessRestrictionToastRef = useRef(false);
-  const isRunning = runningSlug !== null && runningSlug === currentSlug;
+  const isRunning = useCFStore(selectIsRunningHere);
 
   useEffect(() => {
     setTimeout(() => {
@@ -147,6 +151,10 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
       switch (shortcutString) {
         case run:
           if (runningSlug !== null) {
+            // The same id keeps a held shortcut from stacking toasts.
+            if (!isRunning) {
+              toast.error(runOnOtherProblemMessage, { id: "run-on-other-problem" });
+            }
             return;
           }
           event.stopPropagation();
