@@ -38,7 +38,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
     setCurrentUrl,
     setTotalSize,
     testCases,
-    isRunning,
+    runningSlug,
     isSubmitting,
     setIsSubmitting,
   } = useCFStore();
@@ -60,6 +60,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
   const pressedKeysRef = useRef<Set<string>>(new Set());
   // Reset on keyup so holding the shortcut down for a no-op action doesn't spam a toast.
   const hasShownAccessRestrictionToastRef = useRef(false);
+  const isRunning = runningSlug !== null && runningSlug === currentSlug;
 
   useEffect(() => {
     setTimeout(() => {
@@ -145,7 +146,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
 
       switch (shortcutString) {
         case run:
-          if (isRunning) {
+          if (runningSlug !== null) {
             return;
           }
           event.stopPropagation();
@@ -234,6 +235,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
         handleRedirectToLatestSubmission={handleRedirectToLatestSubmission}
         currentSlug={currentSlug}
         isRunning={isRunning}
+        isRunBusy={runningSlug !== null}
         isSubmitting={isSubmitting}
         runCode={runCode}
         testCases={testCases.testCases}

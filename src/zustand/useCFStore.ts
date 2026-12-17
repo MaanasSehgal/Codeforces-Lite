@@ -11,7 +11,8 @@ interface CFStoreInterface {
   currentSlug: string | null;
   totalSize: number;
   testCases: TestCaseArray;
-  isRunning: boolean;
+  /** Slug of the problem whose run is in flight, or null when no run is in flight. */
+  runningSlug: string | null;
   isSubmitting: boolean;
   apiKey: string;
   editorThemeList: Record<string, string>;
@@ -25,12 +26,18 @@ interface CFStoreInterface {
   setCurrentSlug: (slug: string | null) => void;
   setTotalSize: (size: number) => void;
   setTestCases: (testCases: TestCaseArray) => void;
-  setIsRunning: (running: boolean) => void;
+  setRunningSlug: (slug: string | null) => void;
   setIsSubmitting: (submitting: boolean) => void;
   setApiKey: (key: string) => void;
   setEditorSettings: (editorSettings: EditorSettingsTypes) => void;
   setShortcutSettings: (shortcutSettings: ShortcutSettings) => void;
 }
+
+/**
+ * True while the open problem is the one with a run in flight.
+ */
+export const selectIsRunningHere = ({ runningSlug, currentSlug }: CFStoreInterface) =>
+  runningSlug !== null && runningSlug === currentSlug;
 
 export const useCFStore = create<CFStoreInterface>((set) => ({
   // Initial State
@@ -40,7 +47,7 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
   currentSlug: null,
   totalSize: 0,
   testCases: { ErrorMessage: "", testCases: [] },
-  isRunning: false,
+  runningSlug: null,
   isSubmitting: false,
   apiKey: localStorage.getItem("judge0CEApiKey") || "",
   editorThemeList: themesJSON,
@@ -56,7 +63,7 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
   setCurrentSlug: (slug) => set({ currentSlug: slug }),
   setTotalSize: (size) => set({ totalSize: size }),
   setTestCases: (testCases) => set({ testCases }),
-  setIsRunning: (running) => set({ isRunning: running }),
+  setRunningSlug: (slug) => set({ runningSlug: slug }),
   setIsSubmitting: (submitting) => set({ isSubmitting: submitting }),
   setApiKey: (key) => set({ apiKey: key }),
   setEditorSettings: (editorSettings) => set({ editorSettings }),

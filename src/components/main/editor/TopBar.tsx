@@ -28,6 +28,7 @@ const TopBar: React.FC<TopBarProps> = ({
   handleRedirectToLatestSubmission,
   currentSlug,
   isRunning,
+  isRunBusy,
   isSubmitting,
   runCode,
   testCases,
@@ -253,12 +254,12 @@ const TopBar: React.FC<TopBarProps> = ({
         <div className="center-buttons">
           <div className="relative inline-flex shadow-sm">
             <button
-              disabled={!currentSlug || isRunning || testCases.length === 0}
+              disabled={!currentSlug || isRunBusy || testCases.length === 0}
               onClick={runCode}
               onMouseEnter={() => setShowRunTooltip(true)}
               onMouseLeave={() => setShowRunTooltip(false)}
               className={`
-                                ${(!currentSlug || isRunning || testCases.length === 0) && "cursor-not-allowed"}
+                                ${(!currentSlug || isRunBusy || testCases.length === 0) && "cursor-not-allowed"}
                                 h-7 px-3
                                 text-white text-sm font-medium
                                 bg-blue-500 hover:bg-blue-600
