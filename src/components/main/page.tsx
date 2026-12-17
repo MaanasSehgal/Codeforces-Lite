@@ -16,6 +16,7 @@ import { initializeStorage } from "src/utils/services/storageService";
 import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
 import { accessRestrictionMessage, shortcutAccessRestrictionMessage } from "src/data/constants";
 import CodeEditor from "./editor/CodeEditor";
+import FeedbackForm from "src/components/feedback/FeedbackForm";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
 
@@ -255,6 +256,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
           initialHeight={70}
         />
       </div>
+      <FeedbackForm monacoInstanceRef={monacoInstanceRef} />
     </div>
   );
 };
