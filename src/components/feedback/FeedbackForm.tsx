@@ -170,7 +170,7 @@ const FeedbackFormBody: React.FC<FeedbackFormBodyProps> = ({ monacoInstanceRef, 
       aria-label="Send feedback"
       className="fixed inset-0 z-30 flex flex-col bg-white dark:bg-[#111111]"
     >
-      <div className="w-full flex border-b border-gray-500 justify-between text-xl text-black py-2 px-2">
+      <div className="w-full flex border-b border-gray-200 dark:border-zinc-700 justify-between text-xl text-black py-2 px-2">
         <div className="w-5" />
         <div className="flex justify-center items-center text-base gap-1 dark:text-white">
           <MessageSquare size={20} />
