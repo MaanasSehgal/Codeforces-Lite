@@ -10,7 +10,7 @@ const SettingsTopBar: React.FC<SettingsTopBarProps> = ({ setShowOptions, theme }
   return (
     <div
       role="banner"
-      className="w-full flex border-b border-gray-500 justify-between text-xl text-black py-2 px-2"
+      className="w-full flex border-b border-gray-200 dark:border-zinc-700 justify-between text-xl text-black py-2 px-2"
     >
       <nav aria-label="Settings navigation" />
       <div className="flex justify-center items-center text-base gap-1 dark:text-white">
