@@ -13,6 +13,7 @@ import { getProblemName } from "src/utils/dom/getProblemName";
 import { getUserId } from "src/utils/dom/getUserId";
 import { getTimeLimit } from "src/utils/dom/getTimeLimit";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
+import { trackFeedbackRun } from "src/utils/services/feedbackService";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
@@ -100,6 +101,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   const language = useCFStore((state: any) => state.language);
   const testCases = useCFStore((state: any) => state.testCases);
   const setIsRunning = useCFStore((state: any) => state.setIsRunning);
+  const setIsFeedbackCardVisible = useCFStore((state: any) => state.setIsFeedbackCardVisible);
 
   const resetStates = () => {
     setIsRunning(false);
@@ -219,7 +221,12 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     });
   };
 
-  const executeCodeJudge0 = async (code: string, timeLimit: number) => {
+  /**
+   * Runs the code on Judge0 and writes the outputs to the test cases. Returns true when Judge0
+   * gave a status for every test case, including a compile or runtime error. Returns false for a
+   * rate limit, a rejected request, a network error or an abort.
+   */
+  const executeCodeJudge0 = async (code: string, timeLimit: number): Promise<boolean> => {
     const { testCases: problemTestCases } = testCases;
     const submissions = problemTestCases.map((testCase: any) =>
       createSubmissionPayload(code, testCase.Input, timeLimit)
@@ -242,7 +249,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
           testCase.Output = "Rate Limit Exceeded";
           testCase.TimeAndMemory = { Time: "0", Memory: "0" };
         });
-        return;
+        return false;
       }
 
       if (!submitResponse.ok) {
@@ -252,7 +259,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
           testCase.Output = rejectionDetail;
           testCase.TimeAndMemory = { Time: "0", Memory: "0" };
         });
-        return;
+        return false;
       }
 
       const response = await submitResponse.json();
@@ -263,7 +270,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         problemTestCases.forEach((testCase: any) => {
           testCase.Output = errorDetail;
         });
-        return;
+        return false;
       }
 
       const tokens = isBatch
@@ -277,7 +284,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         problemTestCases.forEach((testCase: any) => {
           testCase.Output = errorDetail;
         });
-        return;
+        return false;
       }
 
       const outputResults: string[] = [];
@@ -302,16 +309,19 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         testCase.Output = outputResults[index];
         testCase.TimeAndMemory = timeMemoryResults[index];
       });
+      return true;
     } catch (error: any) {
       setCatchError(error);
+      return false;
     }
   };
 
   const executeCode = async (code: string, timeLimit: number) => {
     try {
-      await executeCodeJudge0(code, timeLimit);
+      return await executeCodeJudge0(code, timeLimit);
     } catch (error: any) {
       setCatchError(error);
+      return false;
     }
   };
 
@@ -361,12 +371,22 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         })
       : null;
 
-    await executeCode(code, timeLimit);
+    const hasJudge0Verdict = await executeCode(code, timeLimit);
     setIsRunning(false);
 
     // Send the verdict without a wait: the usage API never delays the run.
+    const runStatus = resolveRunStatus(testCases);
     if (runRecord) {
-      void finishUsageRecord(runRecord, resolveRunStatus(testCases));
+      void finishUsageRecord(runRecord, runStatus);
+    }
+
+    // Count the run, and show the feedback card when the run is Accepted and the card is due.
+    if (isProduction) {
+      void trackFeedbackRun({ handle: userId, status: runStatus, hasJudge0Verdict }).then((isCardDue) => {
+        if (isCardDue) {
+          setIsFeedbackCardVisible(true);
+        }
+      });
     }
   };
 

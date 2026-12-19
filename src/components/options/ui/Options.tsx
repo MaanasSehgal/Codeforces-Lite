@@ -7,6 +7,8 @@ import {
   SunMedium,
   Trash2,
   Keyboard,
+  MessageSquare,
+  Star,
 } from "lucide-react";
 import { OptionsProps } from "src/types/types";
 import Option from "./Option";
@@ -17,12 +19,15 @@ import { toast } from "sonner";
 import EditorSettings from "./EditorSettings";
 import ShortcutSettingsComponent from "./ShortcutSettings";
 import { deleteCodesFromLocalStorage } from "src/utils/localStorageHelper";
+import { FEEDBACK_ORIGINS } from "src/utils/feedback/feedbackRules";
+import { openStoreReviewPage } from "src/utils/services/feedbackService";
 
 const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
   const buttonClass =
     "w-9 h-9 rounded-xl bg-gray-200 dark:bg-[#2a2a2a] hover:bg-gray-300 dark:hover:bg-[#3a3a3a] transition-all duration-200 flex justify-center items-center shadow-sm";
 
   const currentUrl = useCFStore((state) => state.currentUrl);
+  const setFeedbackFormOrigin = useCFStore((state) => state.setFeedbackFormOrigin);
   const [isThemeCustomizerOpen, setIsThemeCustomizerOpen] = useState(false);
   const [isEditorSettingsOpen, setIsEditorSettingsOpen] = useState(false);
   const [isShortcutSettingsOpen, setIsShortcutSettingsOpen] = useState(false);
@@ -132,6 +137,28 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
               ) : (
                 <CircleX size={20} color="#ef4444" />
               )}
+            </button>
+          </Option>
+
+          <Option title="Send feedback">
+            <button
+              onClick={() => setFeedbackFormOrigin(FEEDBACK_ORIGINS.SETTINGS)}
+              className={buttonClass}
+              title="Send feedback"
+              aria-label="Send feedback"
+            >
+              <MessageSquare color={theme === "light" ? "#111111" : "#ffffff"} size={20} />
+            </button>
+          </Option>
+
+          <Option title="Rate on Chrome Web Store">
+            <button
+              onClick={() => void openStoreReviewPage(FEEDBACK_ORIGINS.SETTINGS)}
+              className={buttonClass}
+              title="Rate on Chrome Web Store"
+              aria-label="Rate on Chrome Web Store"
+            >
+              <Star color="#eab308" size={20} />
             </button>
           </Option>
 

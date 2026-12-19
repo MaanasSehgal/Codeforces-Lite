@@ -7,3 +7,5 @@ importScripts("background.js");
 importScripts("extractTestcases/extractTestcases.js");
 // Sends the usage records that a closed side panel left behind.
 importScripts("/usageFlush.bundle.js");
+// Points the uninstall page at the survey.
+importScripts("/uninstallUrl.bundle.js");
