@@ -186,6 +186,7 @@ const FeedbackFormBody: React.FC<FeedbackFormBodyProps> = ({ monacoInstanceRef, 
       </div>
 
       <form
+        noValidate
         className="w-full max-w-3xl mx-auto flex flex-col gap-4 p-4 overflow-y-auto"
         onSubmit={handleSubmit}
       >
