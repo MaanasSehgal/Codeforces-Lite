@@ -44,8 +44,8 @@ export const editorNotLoadedMessage = "Wait for the editor to load";
 // Tooltip of the disabled Run button on a problem while another problem has a run in flight.
 export const runOnOtherProblemMessage = "A run is in progress on another problem";
 
-// Toast when the user leaves the problem in the moment between the Run press and the page read.
-export const runProblemChangedMessage = "The problem changed before the run started. Press Run again.";
+// Toast when the run cannot read the page of its problem: the user left it, or the tab closed.
+export const runProblemChangedMessage = "The run could not read the problem page. Open the problem and press Run again.";
 
 export const PREVIEW_CODE = `#include <bits/stdc++.h>
 using namespace std;

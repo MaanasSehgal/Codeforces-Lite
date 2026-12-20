@@ -122,14 +122,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   const publishRunResult = (runSlug: string | null, runTestCases: TestCaseArray) => {
     // Keep the result for a reload and for a return to the problem.
     saveTestCaseForSlug(runSlug, runTestCases);
-    showRunTestCases(runSlug, runTestCases);
-  };
 
-  /**
-   * Shows a copy of the test cases of a run when the problem of the run is open.
-   * The copy keeps later writes of the run out of the shown state.
-   */
-  const showRunTestCases = (runSlug: string | null, runTestCases: TestCaseArray) => {
+    // Show a copy when the problem is open, so later writes of the run stay out of the panel.
     if (useCFStore.getState().currentSlug === runSlug) {
       setTestCases(structuredClone(runTestCases));
     }
@@ -218,11 +212,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
    * Waits `waitMs`, then fetches the Judge0 results of `tokens`. A batch returns every
    * submission in one response.
    */
-  const processResults = async (
-    tokens: string[],
-    isBatch: boolean,
-    waitMs: number
-  ) => {
+  const processResults = async (tokens: string[], isBatch: boolean, waitMs: number) => {
     const endpoint = isBatch
       ? `submissions/batch?base64_encoded=true&tokens=${tokens.join(",")}`
       : `submissions/${tokens[0]}?base64_encoded=true&fields=stdout,stderr,status,compile_output,status_id,time,memory`;
@@ -389,13 +379,18 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       }
       const { id: runTabId } = runTab;
 
-      // Read the problem page of the run.
-      const [problemName, userId, timeLimit, problemUrl] = await Promise.all([
+      // Read the problem page of the run, and stop when the tab left the problem or closed.
+      const pageDetails = await Promise.all([
         getProblemName(runTabId),
         getUserId(runTabId),
         getTimeLimit(runTabId),
         getProblemUrl(runTabId),
-      ]);
+      ]).catch(() => null);
+      if (!pageDetails || getSlug(pageDetails[3]) !== runSlug) {
+        toast.error(runProblemChangedMessage);
+        return;
+      }
+      const [problemName, userId, timeLimit, problemUrl] = pageDetails;
 
       // Only a logged-in user can run code.
       if (userId.includes("Unknown")) {
@@ -403,14 +398,14 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         return;
       }
 
-      // Clear the previous verdicts and show the cleared cases while the run is in flight.
+      // Clear the previous verdicts, so a return to the problem mid-run shows none of them.
       const { testCases: problemTestCases } = runTestCases;
       runTestCases.ErrorMessage = "";
       problemTestCases.forEach((testCase: any) => {
         testCase.Output = "";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
-      showRunTestCases(runSlug, runTestCases);
+      publishRunResult(runSlug, runTestCases);
 
       // An empty editor ends the run with a message and no Judge0 call.
       if (!code) {
