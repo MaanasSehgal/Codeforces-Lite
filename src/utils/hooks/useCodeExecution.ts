@@ -2,7 +2,12 @@ import { toast } from "sonner";
 import { useCFStore } from "src/zustand/useCFStore";
 import { adjustCodeForJudge0 } from "src/utils/codeAdjustments";
 import { decodeBase64Utf8, encodeBase64Utf8 } from "src/utils/base64";
-import { editorNotLoadedMessage, EXECUTE_CODE_LIMIT, isProduction } from "src/data/constants";
+import {
+  editorNotLoadedMessage,
+  EXECUTE_CODE_LIMIT,
+  isProduction,
+  runProblemChangedMessage,
+} from "src/data/constants";
 import {
   finishUsageRecord,
   resolveRunStatus,
@@ -13,6 +18,8 @@ import { getProblemName } from "src/utils/dom/getProblemName";
 import { getUserId } from "src/utils/dom/getUserId";
 import { getTimeLimit } from "src/utils/dom/getTimeLimit";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
+import { getActiveTab } from "src/utils/browser/getActiveTab";
+import { getSlug } from "src/utils/helper";
 import { saveTestCaseForSlug } from "src/utils/services/storageService";
 import type { TestCaseArray } from "src/types/types";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
@@ -100,7 +107,6 @@ export const mergeErrorMessage = (
 
 export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
   const language = useCFStore((state: any) => state.language);
-  const testCases: TestCaseArray = useCFStore((state: any) => state.testCases);
   const setRunningSlug = useCFStore((state: any) => state.setRunningSlug);
   const setTestCases = useCFStore((state: any) => state.setTestCases);
 
@@ -116,10 +122,16 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   const publishRunResult = (runSlug: string | null, runTestCases: TestCaseArray) => {
     // Keep the result for a reload and for a return to the problem.
     saveTestCaseForSlug(runSlug, runTestCases);
+    showRunTestCases(runSlug, runTestCases);
+  };
 
-    // Show the result only when the problem is open.
+  /**
+   * Shows a copy of the test cases of a run when the problem of the run is open.
+   * The copy keeps later writes of the run out of the shown state.
+   */
+  const showRunTestCases = (runSlug: string | null, runTestCases: TestCaseArray) => {
     if (useCFStore.getState().currentSlug === runSlug) {
-      setTestCases(runTestCases);
+      setTestCases(structuredClone(runTestCases));
     }
   };
 
@@ -346,38 +358,59 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
   };
 
+  /**
+   * Runs the editor code on the samples of the open problem.
+   * The code, the samples and the problem page are fixed when Run is pressed, so a tab switch
+   * during the run cannot mix two problems. One run is in flight at a time.
+   */
   const runCode = async () => {
     if (!editor) {
       toast(editorNotLoadedMessage);
       return;
     }
-    // The user can leave this problem before the run ends, so the run keeps its own slug.
-    const runSlug = useCFStore.getState().currentSlug;
-    const problemName = await getProblemName();
-    const userId = await getUserId();
-    const timeLimit = await getTimeLimit();
-    const problemUrl = await getProblemUrl();
 
-    if (userId.includes("Unknown")) {
-      toast.error("Please login to Codeforces to run code");
+    // Take the run lock before the first await, so a second press cannot start a second run.
+    const { currentSlug: runSlug, runningSlug, testCases: shownTestCases } = useCFStore.getState();
+    if (runningSlug !== null) {
       return;
     }
     setRunningSlug(runSlug);
 
     try {
-      // The run writes into its own copy, so no other problem can show or save its result.
-      const runTestCases: TestCaseArray = structuredClone(testCases);
+      // Copy the code and the cases now, because a tab switch during an await replaces both.
+      const code = editor.getValue();
+      const runTestCases: TestCaseArray = structuredClone(shownTestCases);
+
+      // Pin the run to the tab of its problem, or stop when the user already left it.
+      const runTab = await getActiveTab();
+      if (!runTab?.id || getSlug(runTab.url ?? "") !== runSlug) {
+        toast.error(runProblemChangedMessage);
+        return;
+      }
+      const { id: runTabId } = runTab;
+
+      // Read the problem page of the run.
+      const [problemName, userId, timeLimit, problemUrl] = await Promise.all([
+        getProblemName(runTabId),
+        getUserId(runTabId),
+        getTimeLimit(runTabId),
+        getProblemUrl(runTabId),
+      ]);
+
+      // Only a logged-in user can run code.
+      if (userId.includes("Unknown")) {
+        toast.error("Please login to Codeforces to run code");
+        return;
+      }
+
+      // Clear the previous verdicts and show the cleared cases while the run is in flight.
       const { testCases: problemTestCases } = runTestCases;
       runTestCases.ErrorMessage = "";
       problemTestCases.forEach((testCase: any) => {
         testCase.Output = "";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
-
-      // Show the cleared cases from a second copy, so the run never writes into shown state.
-      setTestCases(structuredClone(runTestCases));
-
-      const code = editor.getValue();
+      showRunTestCases(runSlug, runTestCases);
 
       // An empty editor ends the run with a message and no Judge0 call.
       if (!code) {
