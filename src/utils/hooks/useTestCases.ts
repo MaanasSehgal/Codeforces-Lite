@@ -6,8 +6,14 @@ import { getSlug } from "src/utils/helper";
 
 export const useTestCases = () => {
   const setTestCases = useCFStore((state) => state.setTestCases);
+  const setAwaitedSamplesSlug = useCFStore((state) => state.setAwaitedSamplesSlug);
 
+  /**
+   * Asks the page for the samples of the open problem. Only that problem takes the answer,
+   * and only while no other problem was loaded since the request.
+   */
   const requestTestCases = () => {
+    setAwaitedSamplesSlug(useCFStore.getState().currentSlug);
     try {
       browserAPI.runtime.sendMessage({ requestTestCases: true }).catch((error) => {
         console.error("Error requesting test cases:", error);
@@ -46,17 +52,36 @@ export const useTestCases = () => {
       return;
     }
 
+    // Saved cases win over samples that an earlier request may still bring.
+    setAwaitedSamplesSlug(null);
     setTestCases(oldTestCase);
   };
 
+  /**
+   * Listens for samples from the page. Samples show only on the open problem, and only when
+   * that problem asked for them and still waits.
+   *
+   * @returns The function that removes the listener.
+   */
   const setupTestCaseListener = () => {
     const messageListener = (message: any) => {
       const { testCase: samples, url: samplesUrl = "" } = message ?? {};
       const samplesSlug = getSlug(samplesUrl);
-      // Samples arrive late, so keep only the samples of the problem that is open now.
-      if (samples && samplesSlug && samplesSlug === useCFStore.getState().currentSlug) {
-        setTestCases({ ErrorMessage: "", testCases: samples });
+      const { currentSlug, awaitedSamplesSlug } = useCFStore.getState();
+
+      // Drop samples that no open request of the open problem waits for.
+      if (
+        !samples ||
+        !samplesSlug ||
+        samplesSlug !== awaitedSamplesSlug ||
+        samplesSlug !== currentSlug
+      ) {
+        return;
       }
+
+      // Show the samples and close the request.
+      setAwaitedSamplesSlug(null);
+      setTestCases({ ErrorMessage: "", testCases: samples });
     };
 
     try {

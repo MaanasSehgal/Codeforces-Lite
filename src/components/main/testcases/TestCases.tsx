@@ -4,7 +4,7 @@ import { MAX_TEST_CASES } from "src/data/constants";
 import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { CircleX, Plus, Copy, Check, RotateCcw, Terminal, LoaderCircle } from "lucide-react";
 import TestCaseNotAccess from "./TestCaseNotAccess";
-import { browserAPI } from "src/utils/browser/browserDetect";
+import { useTestCases } from "src/utils/hooks/useTestCases";
 
 const TestCases = () => {
   const [selectedTab, setSelectedTab] = useState<number>(0);
@@ -20,6 +20,7 @@ const TestCases = () => {
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
+  const { requestTestCases } = useTestCases();
 
   useEffect(() => {
     if (inputRef.current) {
@@ -173,7 +174,7 @@ const TestCases = () => {
   };
 
   const resetTestCases = () => {
-    browserAPI.runtime.sendMessage({ requestTestCases: true });
+    requestTestCases();
     setSelectedTab(0);
   };
 

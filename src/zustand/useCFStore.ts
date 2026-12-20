@@ -13,6 +13,8 @@ interface CFStoreInterface {
   testCases: TestCaseArray;
   /** Slug of the problem whose run is in flight, or null when no run is in flight. */
   runningSlug: string | null;
+  /** Slug of the problem that waits for its samples from the page, or null when none waits. */
+  awaitedSamplesSlug: string | null;
   isSubmitting: boolean;
   apiKey: string;
   editorThemeList: Record<string, string>;
@@ -27,6 +29,7 @@ interface CFStoreInterface {
   setTotalSize: (size: number) => void;
   setTestCases: (testCases: TestCaseArray) => void;
   setRunningSlug: (slug: string | null) => void;
+  setAwaitedSamplesSlug: (slug: string | null) => void;
   setIsSubmitting: (submitting: boolean) => void;
   setApiKey: (key: string) => void;
   setEditorSettings: (editorSettings: EditorSettingsTypes) => void;
@@ -48,6 +51,7 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
   totalSize: 0,
   testCases: { ErrorMessage: "", testCases: [] },
   runningSlug: null,
+  awaitedSamplesSlug: null,
   isSubmitting: false,
   apiKey: localStorage.getItem("judge0CEApiKey") || "",
   editorThemeList: themesJSON,
@@ -64,6 +68,7 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
   setTotalSize: (size) => set({ totalSize: size }),
   setTestCases: (testCases) => set({ testCases }),
   setRunningSlug: (slug) => set({ runningSlug: slug }),
+  setAwaitedSamplesSlug: (slug) => set({ awaitedSamplesSlug: slug }),
   setIsSubmitting: (submitting) => set({ isSubmitting: submitting }),
   setApiKey: (key) => set({ apiKey: key }),
   setEditorSettings: (editorSettings) => set({ editorSettings }),
