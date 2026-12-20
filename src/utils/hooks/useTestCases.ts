@@ -2,6 +2,7 @@ import { useCFStore } from "src/zustand/useCFStore";
 import { getSavedTestCases } from "src/utils/storage/codeStorage";
 import { TestCaseArray } from "src/types/types";
 import { browserAPI } from "src/utils/browser/browserDetect";
+import { getSlug } from "src/utils/helper";
 
 export const useTestCases = () => {
   const setTestCases = useCFStore((state) => state.setTestCases);
@@ -50,8 +51,11 @@ export const useTestCases = () => {
 
   const setupTestCaseListener = () => {
     const messageListener = (message: any) => {
-      if (message.testCase) {
-        setTestCases({ ErrorMessage: "", testCases: message.testCase });
+      const { testCase: samples, url: samplesUrl = "" } = message ?? {};
+      const samplesSlug = getSlug(samplesUrl);
+      // Samples arrive late, so keep only the samples of the problem that is open now.
+      if (samples && samplesSlug && samplesSlug === useCFStore.getState().currentSlug) {
+        setTestCases({ ErrorMessage: "", testCases: samples });
       }
     };
 
