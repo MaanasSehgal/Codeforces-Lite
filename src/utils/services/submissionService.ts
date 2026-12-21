@@ -10,6 +10,7 @@ import {
   USAGE_EVENT_KINDS,
   USAGE_EVENT_STATUSES,
 } from "src/utils/services/usageService";
+import { recordFeedbackUse } from "src/utils/services/feedbackService";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
 import { getLanguageLabel, selectLanguageInTab } from "src/utils/languages";
@@ -129,6 +130,9 @@ export const handleSubmission = async (
   // Send the submit without a wait: the button never waits for the usage API.
   if (submitRecord) {
     void finishUsageRecord(submitRecord, USAGE_EVENT_STATUSES.SUBMITTED);
+  }
+  if (isProduction) {
+    void recordFeedbackUse(userId);
   }
 
   setIsSubmitting(false);

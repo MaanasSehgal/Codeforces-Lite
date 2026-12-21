@@ -15,7 +15,6 @@ import { applyEditorFontFamily, getEditorFontStack } from "src/utils/editorFonts
 const editorStyle: React.CSSProperties = {
   height: "250px",
   width: "100%",
-  border: "1px solid #ccc",
   flexGrow: 1,
 };
 

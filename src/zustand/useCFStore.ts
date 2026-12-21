@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { EditorSettingsTypes, TestCaseArray, ShortcutSettings } from "src/types/types";
 import themesJSON from "../../themes/themelist.json";
 import { DEFAULT_EDITOR_SETTINGS, DEFAULT_SHORTCUT_SETTINGS } from "src/data/constants";
+import type { FeedbackOrigin } from "src/utils/feedback/feedbackRules";
 import { resolveStoredFontSize, resolveStoredLanguage } from "src/utils/languages";
 
 interface CFStoreInterface {
@@ -20,6 +21,8 @@ interface CFStoreInterface {
   editorThemeList: Record<string, string>;
   editorSettings: EditorSettingsTypes;
   shortcutSettings: ShortcutSettings;
+  isFeedbackCardVisible: boolean;
+  feedbackFormOrigin: FeedbackOrigin | null;
 
   // Actions
   setLanguage: (language: string) => void;
@@ -34,6 +37,8 @@ interface CFStoreInterface {
   setApiKey: (key: string) => void;
   setEditorSettings: (editorSettings: EditorSettingsTypes) => void;
   setShortcutSettings: (shortcutSettings: ShortcutSettings) => void;
+  setIsFeedbackCardVisible: (isVisible: boolean) => void;
+  setFeedbackFormOrigin: (origin: FeedbackOrigin | null) => void;
 }
 
 /**
@@ -59,6 +64,8 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
     JSON.parse(localStorage.getItem("editorSettings") ?? "null") ?? DEFAULT_EDITOR_SETTINGS,
   shortcutSettings:
     JSON.parse(localStorage.getItem("shortcutSettings") ?? "null") ?? DEFAULT_SHORTCUT_SETTINGS,
+  isFeedbackCardVisible: false,
+  feedbackFormOrigin: null,
 
   // Actions
   setLanguage: (language) => set({ language }),
@@ -73,4 +80,6 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
   setApiKey: (key) => set({ apiKey: key }),
   setEditorSettings: (editorSettings) => set({ editorSettings }),
   setShortcutSettings: (shortcutSettings) => set({ shortcutSettings }),
+  setIsFeedbackCardVisible: (isFeedbackCardVisible) => set({ isFeedbackCardVisible }),
+  setFeedbackFormOrigin: (feedbackFormOrigin) => set({ feedbackFormOrigin }),
 }));

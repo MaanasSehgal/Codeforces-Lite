@@ -258,31 +258,12 @@ This cross-browser compatibility ensures you can enjoy the enhanced Codeforces e
 
 ## How To Contribute?
 
-#### Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**. Follow the steps below to get involved:
+Read the [contributor guide](CONTRIBUTING.md) before you start. The rules a PR must meet:
 
-1. Check for issues or features that need work [here](https://github.com/MaanasSehgal/Codeforces-Lite/issues) if you want to improve existing features. If you wish to implement a feature of your own, raise an issue and start working on it to keep track of your progress.
-
-2. In your forked repo, create a branch for the feature or bug fix you're working on.
-   ```bash
-   git checkout -b bug/<bug-name>
-   ```
-   ```bash
-   git checkout -b feature/<feature-name>
-   ```
-3. Make sure to properly handle any errors and ensure the feature is production-ready.
-4. Write down proper commit messages which explain what you have fixed or what you have implemented.
-
-   ```bash
-   git commit -m "feat: Implemented real-time code submission status to display submission updates without page redirects, improving user experience"
-
-   git push origin <your-branch-name>
-   ```
-
-5. Once you are ready, create a pull request (PR) for review:
-   - Go to the repository on GitHub.
-   - Click on "Pull requests" and create a new PR for your branch.
-   - Properly list down the changes in your PR message.
-6. Your PR will be reviewed and merged upon approval.
+- Open or pick an issue first and comment to claim it. PRs without a linked issue are closed, except typo or docs fixes.
+- Title the PR `[Area] Change`, for example `[Editor] Remove the light border around the editor`.
+- Prove the change in the PR: the commands you ran with their results, and screenshots or a recording of every UI state you changed, in light and dark themes.
+- Keep each PR to one cohesive change.
 
 ## Developers
 

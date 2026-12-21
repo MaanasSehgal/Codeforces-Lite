@@ -22,6 +22,7 @@ import { getActiveTab } from "src/utils/browser/getActiveTab";
 import { getSlug } from "src/utils/helper";
 import { saveTestCaseForSlug } from "src/utils/services/storageService";
 import type { TestCaseArray } from "src/types/types";
+import { trackFeedbackRun } from "src/utils/services/feedbackService";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
@@ -109,6 +110,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   const language = useCFStore((state: any) => state.language);
   const setRunningSlug = useCFStore((state: any) => state.setRunningSlug);
   const setTestCases = useCFStore((state: any) => state.setTestCases);
+  const setIsFeedbackCardVisible = useCFStore((state: any) => state.setIsFeedbackCardVisible);
 
   const resetStates = () => {
     setRunningSlug(null);
@@ -242,11 +244,16 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     });
   };
 
+  /**
+   * Runs the code on Judge0 and writes the outputs to the test cases of the run. Returns true when
+   * Judge0 gave a status for every test case, including a compile or runtime error. Returns false
+   * for a rate limit, a rejected request, a network error or an abort.
+   */
   const executeCodeJudge0 = async (
     code: string,
     timeLimit: number,
     runTestCases: TestCaseArray
-  ) => {
+  ): Promise<boolean> => {
     const { testCases: problemTestCases } = runTestCases;
     const submissions = problemTestCases.map((testCase: any) =>
       createSubmissionPayload(code, testCase.Input, timeLimit)
@@ -269,7 +276,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
           testCase.Output = "Rate Limit Exceeded";
           testCase.TimeAndMemory = { Time: "0", Memory: "0" };
         });
-        return;
+        return false;
       }
 
       if (!submitResponse.ok) {
@@ -279,7 +286,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
           testCase.Output = rejectionDetail;
           testCase.TimeAndMemory = { Time: "0", Memory: "0" };
         });
-        return;
+        return false;
       }
 
       const response = await submitResponse.json();
@@ -290,7 +297,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         problemTestCases.forEach((testCase: any) => {
           testCase.Output = errorDetail;
         });
-        return;
+        return false;
       }
 
       const tokens = isBatch
@@ -306,7 +313,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         problemTestCases.forEach((testCase: any) => {
           testCase.Output = errorDetail;
         });
-        return;
+        return false;
       }
 
       const outputResults: string[] = [];
@@ -331,8 +338,10 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         testCase.Output = outputResults[index];
         testCase.TimeAndMemory = timeMemoryResults[index];
       });
+      return true;
     } catch (error: any) {
       setCatchError(error, runTestCases);
+      return false;
     }
   };
 
@@ -342,9 +351,10 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
    */
   const executeCode = async (code: string, timeLimit: number, runTestCases: TestCaseArray) => {
     try {
-      await executeCodeJudge0(code, timeLimit, runTestCases);
+      return await executeCodeJudge0(code, timeLimit, runTestCases);
     } catch (error: any) {
       setCatchError(error, runTestCases);
+      return false;
     }
   };
 
@@ -430,12 +440,22 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         : null;
 
       // Run on Judge0, then hand the result to the problem the run started on.
-      await executeCode(code, timeLimit, runTestCases);
+      const hasJudge0Verdict = await executeCode(code, timeLimit, runTestCases);
       publishRunResult(runSlug, runTestCases);
 
       // Send the verdict without a wait: the usage API never delays the run.
+      const runStatus = resolveRunStatus(runTestCases);
       if (runRecord) {
-        void finishUsageRecord(runRecord, resolveRunStatus(runTestCases));
+        void finishUsageRecord(runRecord, runStatus);
+      }
+
+      // Count the run, and show the feedback card when the run is Accepted and the card is due.
+      if (isProduction) {
+        void trackFeedbackRun({ handle: userId, status: runStatus, hasJudge0Verdict }).then((isCardDue) => {
+          if (isCardDue) {
+            setIsFeedbackCardVisible(true);
+          }
+        });
       }
     } finally {
       setRunningSlug(null);

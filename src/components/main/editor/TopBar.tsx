@@ -220,7 +220,7 @@ const TopBar: React.FC<TopBarProps> = ({
                 }
             `}</style>
 
-      <div className="top-bar-container w-full flex border-b border-gray-500 h-12 relative">
+      <div className="top-bar-container w-full flex border-b border-gray-200 dark:border-zinc-700 h-12 relative">
         <div className="left-section flex items-center">
           <div className="status-container">
             {!showStatusAnimation && isOnline && (

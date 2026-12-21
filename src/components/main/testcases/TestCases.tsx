@@ -5,6 +5,8 @@ import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { CircleX, Plus, Copy, Check, RotateCcw, Terminal, LoaderCircle } from "lucide-react";
 import TestCaseNotAccess from "./TestCaseNotAccess";
 import { useTestCases } from "src/utils/hooks/useTestCases";
+import { browserAPI } from "src/utils/browser/browserDetect";
+import FeedbackCard from "src/components/feedback/FeedbackCard";
 
 const TestCases = () => {
   const [selectedTab, setSelectedTab] = useState<number>(0);
@@ -184,7 +186,7 @@ const TestCases = () => {
         <TestCaseNotAccess />
       ) : (
         <div className="w-full dark:bg-[#111111] p-4 rounded-md overflow-auto">
-          <div className="w-full flex flex-col gap-2 border-b border-gray-500 text-xl text-black dark:text-white py-2 px-2">
+          <div className="w-full flex flex-col gap-2 border-b border-gray-200 dark:border-zinc-700 text-xl text-black dark:text-white py-2 px-2">
             <h2 className="flex justify-between items-center font-[600]">
               <div className="flex items-center justify-center gap-2">
                 {isRunning ? (
@@ -219,6 +221,8 @@ const TestCases = () => {
             </h2>
             {getStatusMessage()}
           </div>
+
+          <FeedbackCard />
 
           <div className="flex gap-2 mb-2 pr-3 py-3 overflow-x-auto whitespace-nowrap">
             {testCases.testCases.map((_, index) => (

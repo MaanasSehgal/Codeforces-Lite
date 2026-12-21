@@ -51,10 +51,12 @@ export const ResizablePanel: React.FC<ResizablePanelProps> = ({
       <div style={{ height: `${height}%` }} className="w-full overflow-auto">
         {top}
       </div>
-      <div
-        className="h-1 w-full cursor-row-resize bg-gray-300 hover:bg-blue-500 active:bg-blue-700"
-        onMouseDown={handleMouseDown}
-      />
+      <div className="relative h-px w-full bg-gray-200 hover:bg-blue-500 active:bg-blue-700 dark:bg-zinc-700 dark:hover:bg-blue-500 dark:active:bg-blue-700">
+        <div
+          className="absolute inset-x-0 -top-[3px] z-10 h-[7px] cursor-row-resize"
+          onMouseDown={handleMouseDown}
+        />
+      </div>
       <div style={{ height: `${100 - height}%` }} className="w-full overflow-auto">
         {bottom}
       </div>

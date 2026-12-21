@@ -1,6 +1,6 @@
 // Functions in respective folders
 // changeLoginPageUI, changeProblemSetPageUI, removeLoginPageUI, removeProblemSetPageUI-> changeUIFunctions
-// injectDarkModeCSS, sortToggleImgInvert, removeSortToggleImgInvert -> darkModeFunctions
+// injectDarkModeCSS, sortToggleImgInvert, removeSortToggleImgInvert, applyDarkModeLogo, removeDarkModeLogo -> darkModeFunctions
 // Chrome 148+ also defines `browser`, so its presence no longer identifies Firefox.
 // The extension URL scheme does: moz-extension:// only ever comes from Firefox.
 const browserAPI = globalThis.browser ?? globalThis.chrome;
@@ -30,6 +30,7 @@ browserAPI.storage.local
     if (result.theme === "dark") {
       injectDarkModeCSS();
       sortToggleImgInvert();
+      whenDomReady(applyDarkModeLogo);
 
       if (result.themeCustomSettings) {
         applyCustomThemeSettings(result.themeCustomSettings);
@@ -45,6 +46,7 @@ browserAPI.storage.onChanged.addListener((changes, areaName) => {
       if (changes.theme.newValue === "dark") {
         injectDarkModeCSS();
         sortToggleImgInvert();
+        whenDomReady(applyDarkModeLogo);
 
         browserAPI.storage.local.get(["themeCustomSettings", "defaultThemeSettings"], (result) => {
           if (result.themeCustomSettings) {
@@ -61,6 +63,7 @@ browserAPI.storage.onChanged.addListener((changes, areaName) => {
           customStyleElement.remove();
         }
         removeSortToggleImgInvert();
+        removeDarkModeLogo();
       }
     } else if (changes.themeCustomSettings) {
       if (

@@ -17,6 +17,42 @@ export const EXECUTE_CODE_LIMIT = 3 * 1000; // max number of minutes to execute 
 // Receives run and submit events for the Codeforces Lite usage dashboard.
 export const USAGE_API_URL = "https://cflite.maanassehgal.com/api/usage";
 
+// Receives the feedback funnel events and reports. It shares the origin of the usage API.
+export const FEEDBACK_API_BASE_URL = new URL(USAGE_API_URL).origin;
+export const FEEDBACK_EVENT_URL = `${FEEDBACK_API_BASE_URL}/api/feedback/event`;
+export const FEEDBACK_REPORT_URL = `${FEEDBACK_API_BASE_URL}/api/feedback`;
+export const UNINSTALL_SURVEY_URL = `${FEEDBACK_API_BASE_URL}/bye`;
+
+// When the feedback card shows. A use is a run or a submit. Jitter is the random delay between
+// the use that reaches minUses and the first show, in hours. Snooze is in days.
+export const FEEDBACK_PROMPT_RULES = Object.freeze({
+  minUses: 20,
+  jitterMinHours: 24,
+  jitterMaxHours: 72,
+  snoozeDays: 14,
+  maxShows: 3,
+});
+
+// Extension storage keys of the feedback prompt. The service worker reads HANDLE.
+// - STATE: the use count and the prompt state of this browser.
+// - CONTEST_CACHE: the unfinished contests with their fetch time.
+// - HANDLE: the last Codeforces handle that ran or submitted.
+export const FEEDBACK_STORAGE_KEYS = Object.freeze({
+  STATE: "feedbackState",
+  CONTEST_CACHE: "feedbackContestCache",
+  HANDLE: "feedbackHandle",
+} as const);
+
+// Value that the page readers in `src/utils/dom` return when the page has no such data.
+export const UNKNOWN_PAGE_READER_VALUE = "Unknown";
+
+// Reviews page of the extension in the Chrome Web Store.
+export const CHROME_WEB_STORE_REVIEWS_URL =
+  "https://chromewebstore.google.com/detail/hgcgfmgjkfjmhoebifgmbfipinkkjgco/reviews";
+
+// Public Codeforces API that lists contests with their phase.
+export const CODEFORCES_CONTEST_LIST_URL = "https://codeforces.com/api/contest.list";
+
 export const accessRestrictionMessage = `/*
 Code Editor Access:
 • The code editor is available only while solving

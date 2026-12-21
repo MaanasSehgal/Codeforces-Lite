@@ -13,6 +13,7 @@ const config: webpack.Configuration = {
     sidepanel: path.resolve(__dirname, "src/main.tsx"),
     // Loaded by the Chrome service worker through importScripts.
     usageFlush: path.resolve(__dirname, "src/serviceWorker/usageFlush.ts"),
+    uninstallUrl: path.resolve(__dirname, "src/serviceWorker/uninstallUrl.ts"),
   },
   output: {
     path: path.resolve(__dirname, `dist/${targetBrowser}`),
