@@ -20,7 +20,7 @@ import EditorSettings from "./EditorSettings";
 import ShortcutSettingsComponent from "./ShortcutSettings";
 import { deleteCodesFromLocalStorage } from "src/utils/localStorageHelper";
 import { FEEDBACK_ORIGINS } from "src/utils/feedback/feedbackRules";
-import { openStoreReviewPage } from "src/utils/services/feedbackService";
+import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
 
 const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
   const buttonClass =
@@ -153,7 +153,9 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
 
           <Option title="Rate on Chrome Web Store">
             <button
-              onClick={() => void openStoreReviewPage(FEEDBACK_ORIGINS.SETTINGS)}
+              onClick={() =>
+                void FeedbackPromptService.openStoreReviewPage(FEEDBACK_ORIGINS.SETTINGS)
+              }
               className={buttonClass}
               title="Rate on Chrome Web Store"
               aria-label="Rate on Chrome Web Store"

@@ -1,11 +1,7 @@
 import { X } from "lucide-react";
 import { useCFStore } from "src/zustand/useCFStore";
 import { FEEDBACK_EVENT_ACTIONS, FEEDBACK_ORIGINS } from "src/utils/feedback/feedbackRules";
-import {
-  openStoreReviewPage,
-  reportFeedbackAction,
-  resolveFeedbackHandle,
-} from "src/utils/services/feedbackService";
+import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
 
 /**
  * Asks the user for a Chrome Web Store rating or a report. It sits in the test case area under
@@ -22,7 +18,7 @@ const FeedbackCard = () => {
    */
   const handleRateClick = () => {
     setIsVisible(false);
-    void openStoreReviewPage(FEEDBACK_ORIGINS.PROMPT);
+    void FeedbackPromptService.openStoreReviewPage(FEEDBACK_ORIGINS.PROMPT);
   };
 
   /**
@@ -40,10 +36,10 @@ const FeedbackCard = () => {
     action: typeof FEEDBACK_EVENT_ACTIONS.SNOOZED | typeof FEEDBACK_EVENT_ACTIONS.NEVER
   ) => {
     setIsVisible(false);
-    await reportFeedbackAction({
+    await FeedbackPromptService.reportFeedbackAction({
       action,
       origin: FEEDBACK_ORIGINS.PROMPT,
-      handle: await resolveFeedbackHandle(),
+      handle: await FeedbackPromptService.resolveFeedbackHandle(),
     });
   };
 

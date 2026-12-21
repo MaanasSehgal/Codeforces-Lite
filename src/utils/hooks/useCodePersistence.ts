@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useCFStore } from "src/zustand/useCFStore";
-import { saveCodeForSlug } from "src/utils/services/storageService";
+import ProblemStorageService from "src/utils/services/problem-storage-service";
 import { AUTOSAVE_DEBOUNCE_MS } from "src/data/constants";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
@@ -38,7 +38,7 @@ export const useCodePersistence = (
         if (code === lastSavedCode && slug === lastSavedSlug) {
           return;
         }
-        const outcome = saveCodeForSlug(slug, currentEditor);
+        const outcome = ProblemStorageService.saveCodeForSlug(slug, currentEditor);
         if (outcome.status === "saved") {
           lastSavedCode = code;
           lastSavedSlug = slug;
