@@ -41,7 +41,8 @@ const extractTestCases = async (tab) => {
     });
 
     if (result && result.result) {
-      browserAPI.runtime.sendMessage({ testCase: result.result }).catch((err) => {
+      // The URL names the problem, so the panel can drop samples of a tab the user left.
+      browserAPI.runtime.sendMessage({ testCase: result.result, url: tab.url }).catch((err) => {
         console.log("Error sending test cases:", err);
       });
     }

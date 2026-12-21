@@ -1,12 +1,21 @@
 import { browserAPI } from "src/utils/browser/browserDetect";
+import { getActiveTab } from "src/utils/browser/getActiveTab";
 
-export const getProblemName = async () => {
-  const [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
+/**
+ * Reads the problem title from a Codeforces tab. Returns "Unknown" when the page has none.
+ *
+ * @param tabId - The tab to read. The active tab when omitted.
+ */
+export const getProblemName = async (tabId?: number) => {
+  // Read the given tab, so a later tab switch cannot change which page answers.
+  const targetTabId = tabId ?? (await getActiveTab())?.id;
   const [result] = await browserAPI.scripting.executeScript({
-    target: { tabId: tab.id! },
+    target: { tabId: targetTabId! },
     func: () => {
       const titleElement = document.querySelector(".problem-statement .title");
-      if (!titleElement) return "";
+      if (!titleElement) {
+        return "";
+      }
       return titleElement.textContent?.trim();
     },
   });

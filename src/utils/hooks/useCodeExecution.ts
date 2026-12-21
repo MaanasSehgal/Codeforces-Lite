@@ -2,7 +2,12 @@ import { toast } from "sonner";
 import { useCFStore } from "src/zustand/useCFStore";
 import { adjustCodeForJudge0 } from "src/utils/codeAdjustments";
 import { decodeBase64Utf8, encodeBase64Utf8 } from "src/utils/base64";
-import { editorNotLoadedMessage, EXECUTE_CODE_LIMIT, isProduction } from "src/data/constants";
+import {
+  editorNotLoadedMessage,
+  EXECUTE_CODE_LIMIT,
+  isProduction,
+  runProblemChangedMessage,
+} from "src/data/constants";
 import {
   finishUsageRecord,
   resolveRunStatus,
@@ -13,6 +18,10 @@ import { getProblemName } from "src/utils/dom/getProblemName";
 import { getUserId } from "src/utils/dom/getUserId";
 import { getTimeLimit } from "src/utils/dom/getTimeLimit";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
+import { getActiveTab } from "src/utils/browser/getActiveTab";
+import { getSlug } from "src/utils/helper";
+import { saveTestCaseForSlug } from "src/utils/services/storageService";
+import type { TestCaseArray } from "src/types/types";
 import { trackFeedbackRun } from "src/utils/services/feedbackService";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
@@ -99,15 +108,34 @@ export const mergeErrorMessage = (
 
 export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
   const language = useCFStore((state: any) => state.language);
-  const testCases = useCFStore((state: any) => state.testCases);
-  const setIsRunning = useCFStore((state: any) => state.setIsRunning);
+  const setRunningSlug = useCFStore((state: any) => state.setRunningSlug);
+  const setTestCases = useCFStore((state: any) => state.setTestCases);
   const setIsFeedbackCardVisible = useCFStore((state: any) => state.setIsFeedbackCardVisible);
 
   const resetStates = () => {
-    setIsRunning(false);
+    setRunningSlug(null);
   };
 
-  const setCatchError = (error: any) => {
+  /**
+   * Hands the test cases of a finished run to the problem the run started on. The result goes
+   * to storage, so a reload or a return shows it. The panel shows it at once when that problem
+   * is open. The run owns the inputs: editing is off while the run shows.
+   */
+  const publishRunResult = (runSlug: string | null, runTestCases: TestCaseArray) => {
+    // Keep the result for a reload and for a return to the problem.
+    saveTestCaseForSlug(runSlug, runTestCases);
+
+    // Show a copy when the problem is open, so later writes of the run stay out of the panel.
+    if (useCFStore.getState().currentSlug === runSlug) {
+      setTestCases(structuredClone(runTestCases));
+    }
+  };
+
+  /**
+   * Writes the failure of a run into the test cases of that run: a rate limit, a network
+   * error or an internal error.
+   */
+  const setCatchError = (error: any, runTestCases: TestCaseArray) => {
     if (error?.name === "AbortError") {
       resetStates();
       return;
@@ -115,8 +143,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 
     if (error?.message?.includes("Insufficie")) {
       reportApiLimitReached();
-      testCases.ErrorMessage = "Rate Limit Exceeded";
-      testCases.testCases.forEach((testCase: any) => {
+      runTestCases.ErrorMessage = "Rate Limit Exceeded";
+      runTestCases.testCases.forEach((testCase: any) => {
         testCase.Output = "Rate Limit Exceeded";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
@@ -124,8 +152,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      testCases.ErrorMessage = "Network Error";
-      testCases.testCases.forEach((testCase: any) => {
+      runTestCases.ErrorMessage = "Network Error";
+      runTestCases.testCases.forEach((testCase: any) => {
         testCase.Output = "Network error: Please check your internet connection.";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
@@ -133,8 +161,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
 
     if (error instanceof TypeError && /failed to fetch/i.test(String(error.message))) {
-      testCases.ErrorMessage = "Network Error";
-      testCases.testCases.forEach((testCase: any) => {
+      runTestCases.ErrorMessage = "Network Error";
+      runTestCases.testCases.forEach((testCase: any) => {
         testCase.Output = "Network error: Please check your internet connection.";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
@@ -142,8 +170,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
 
     if (error?.isAxiosError && !error?.response) {
-      testCases.ErrorMessage = "Network Error";
-      testCases.testCases.forEach((testCase: any) => {
+      runTestCases.ErrorMessage = "Network Error";
+      runTestCases.testCases.forEach((testCase: any) => {
         testCase.Output = "Network error: Please check your internet connection.";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
@@ -159,16 +187,16 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       "EAI_AGAIN",
     ];
     if (error?.code && networkErrCodes.includes(String(error.code))) {
-      testCases.ErrorMessage = "Network Error";
-      testCases.testCases.forEach((testCase: any) => {
+      runTestCases.ErrorMessage = "Network Error";
+      runTestCases.testCases.forEach((testCase: any) => {
         testCase.Output = "Network error: Please check your internet connection.";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
       return;
     }
 
-    testCases.ErrorMessage = "Internal Error";
-    testCases.testCases.forEach((testCase: any) => {
+    runTestCases.ErrorMessage = "Internal Error";
+    runTestCases.testCases.forEach((testCase: any) => {
       testCase.Output = "Something went wrong. Please try again later or contact support.";
       testCase.TimeAndMemory = { Time: "0", Memory: "0" };
     });
@@ -186,12 +214,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
    * Waits `waitMs`, then fetches the Judge0 results of `tokens`. A batch returns every
    * submission in one response.
    */
-  const processResults = async (
-    tokens: string[],
-    isBatch: boolean = false,
-    waitMs: number = (language === "kotlin" ? 6000 : EXECUTE_CODE_LIMIT) *
-      testCases.testCases.length
-  ) => {
+  const processResults = async (tokens: string[], isBatch: boolean, waitMs: number) => {
     const endpoint = isBatch
       ? `submissions/batch?base64_encoded=true&tokens=${tokens.join(",")}`
       : `submissions/${tokens[0]}?base64_encoded=true&fields=stdout,stderr,status,compile_output,status_id,time,memory`;
@@ -222,12 +245,16 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   };
 
   /**
-   * Runs the code on Judge0 and writes the outputs to the test cases. Returns true when Judge0
-   * gave a status for every test case, including a compile or runtime error. Returns false for a
-   * rate limit, a rejected request, a network error or an abort.
+   * Runs the code on Judge0 and writes the outputs to the test cases of the run. Returns true when
+   * Judge0 gave a status for every test case, including a compile or runtime error. Returns false
+   * for a rate limit, a rejected request, a network error or an abort.
    */
-  const executeCodeJudge0 = async (code: string, timeLimit: number): Promise<boolean> => {
-    const { testCases: problemTestCases } = testCases;
+  const executeCodeJudge0 = async (
+    code: string,
+    timeLimit: number,
+    runTestCases: TestCaseArray
+  ): Promise<boolean> => {
+    const { testCases: problemTestCases } = runTestCases;
     const submissions = problemTestCases.map((testCase: any) =>
       createSubmissionPayload(code, testCase.Input, timeLimit)
     );
@@ -244,7 +271,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 
       if (submitResponse.status === 429) {
         reportApiLimitReached();
-        testCases.ErrorMessage = "Rate Limit Exceeded";
+        runTestCases.ErrorMessage = "Rate Limit Exceeded";
         problemTestCases.forEach((testCase: any) => {
           testCase.Output = "Rate Limit Exceeded";
           testCase.TimeAndMemory = { Time: "0", Memory: "0" };
@@ -254,7 +281,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 
       if (!submitResponse.ok) {
         const rejectionDetail = await describeRejectedRequest(submitResponse);
-        testCases.ErrorMessage = "Internal Error";
+        runTestCases.ErrorMessage = "Internal Error";
         problemTestCases.forEach((testCase: any) => {
           testCase.Output = rejectionDetail;
           testCase.TimeAndMemory = { Time: "0", Memory: "0" };
@@ -266,7 +293,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 
       if (!response || (!isBatch && !response) || (isBatch && !Array.isArray(response))) {
         const errorDetail = response?.error || "Unknown error";
-        testCases.ErrorMessage = `Compilation Error`;
+        runTestCases.ErrorMessage = `Compilation Error`;
         problemTestCases.forEach((testCase: any) => {
           testCase.Output = errorDetail;
         });
@@ -276,10 +303,12 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       const tokens = isBatch
         ? response.map((submission: any) => submission.token)
         : [response.token];
-      const firstPollResults = await processResults(tokens, isBatch);
+      const firstPollWaitMs =
+        (language === "kotlin" ? 6000 : EXECUTE_CODE_LIMIT) * problemTestCases.length;
+      const firstPollResults = await processResults(tokens, isBatch, firstPollWaitMs);
 
       if (isBatch && !firstPollResults?.submissions) {
-        testCases.ErrorMessage = `Compilation Error`;
+        runTestCases.ErrorMessage = `Compilation Error`;
         const errorDetail = decodeBase64Utf8(firstPollResults?.error) || "Compilation Error";
         problemTestCases.forEach((testCase: any) => {
           testCase.Output = errorDetail;
@@ -302,7 +331,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       const resultList = isBatch ? finalResults.submissions : [finalResults];
       for (const judgeResult of resultList) {
         timeMemoryResults.push(getTimeAndMemory(judgeResult));
-        outputResults.push(handleExecutionStatus(judgeResult, testCases));
+        outputResults.push(handleExecutionStatus(judgeResult, runTestCases));
       }
 
       problemTestCases.forEach((testCase: any, index: number) => {
@@ -311,82 +340,125 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       });
       return true;
     } catch (error: any) {
-      setCatchError(error);
+      setCatchError(error, runTestCases);
       return false;
     }
   };
 
-  const executeCode = async (code: string, timeLimit: number) => {
+  /**
+   * Runs the code on Judge0 and writes every verdict into the test cases of the run.
+   * A failure becomes the error message of the run.
+   */
+  const executeCode = async (code: string, timeLimit: number, runTestCases: TestCaseArray) => {
     try {
-      return await executeCodeJudge0(code, timeLimit);
+      return await executeCodeJudge0(code, timeLimit, runTestCases);
     } catch (error: any) {
-      setCatchError(error);
+      setCatchError(error, runTestCases);
       return false;
     }
   };
 
+  /**
+   * Runs the editor code on the samples of the open problem.
+   * The code, the samples and the problem page are fixed when Run is pressed, so a tab switch
+   * during the run cannot mix two problems. One run is in flight at a time.
+   */
   const runCode = async () => {
     if (!editor) {
       toast(editorNotLoadedMessage);
       return;
     }
-    const problemName = await getProblemName();
-    const userId = await getUserId();
-    const timeLimit = await getTimeLimit();
-    const problemUrl = await getProblemUrl();
 
-    if (userId.includes("Unknown")) {
-      toast.error("Please login to Codeforces to run code");
+    // Take the run lock before the first await, so a second press cannot start a second run.
+    const { currentSlug: runSlug, runningSlug, testCases: shownTestCases } = useCFStore.getState();
+    if (runningSlug !== null) {
       return;
     }
-    setIsRunning(true);
+    setRunningSlug(runSlug);
 
-    const { testCases: problemTestCases } = testCases;
-    testCases.ErrorMessage = "";
-    problemTestCases.forEach((testCase: any) => {
-      testCase.Output = "";
-      testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-    });
+    try {
+      // Copy the code and the cases now, because a tab switch during an await replaces both.
+      const code = editor.getValue();
+      const runTestCases: TestCaseArray = structuredClone(shownTestCases);
 
-    const code = editor.getValue();
+      // Pin the run to the tab of its problem, or stop when the user already left it.
+      const runTab = await getActiveTab();
+      if (!runTab?.id || getSlug(runTab.url ?? "") !== runSlug) {
+        toast.error(runProblemChangedMessage);
+        return;
+      }
+      const { id: runTabId } = runTab;
 
-    if (!code) {
-      testCases.ErrorMessage = "No code provided";
+      // Read the problem page of the run, and stop when the tab left the problem or closed.
+      const pageDetails = await Promise.all([
+        getProblemName(runTabId),
+        getUserId(runTabId),
+        getTimeLimit(runTabId),
+        getProblemUrl(runTabId),
+      ]).catch(() => null);
+      if (!pageDetails || getSlug(pageDetails[3]) !== runSlug) {
+        toast.error(runProblemChangedMessage);
+        return;
+      }
+      const [problemName, userId, timeLimit, problemUrl] = pageDetails;
+
+      // Only a logged-in user can run code.
+      if (userId.includes("Unknown")) {
+        toast.error("Please login to Codeforces to run code");
+        return;
+      }
+
+      // Clear the previous verdicts, so a return to the problem mid-run shows none of them.
+      const { testCases: problemTestCases } = runTestCases;
+      runTestCases.ErrorMessage = "";
       problemTestCases.forEach((testCase: any) => {
-        testCase.Output = "No code provided, please write some code to run";
+        testCase.Output = "";
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
-      setIsRunning(false);
-      return;
-    }
+      publishRunResult(runSlug, runTestCases);
 
-    // Record the run before Judge0 gets the code, so a closed panel still counts it.
-    const runRecord = isProduction
-      ? await startUsageRecord(USAGE_EVENT_KINDS.JUDGE0_CODE_RUN, {
-          handle: userId,
-          language,
-          problemUrl,
-          problemName,
-          code,
-        })
-      : null;
+      // An empty editor ends the run with a message and no Judge0 call.
+      if (!code) {
+        runTestCases.ErrorMessage = "No code provided";
+        problemTestCases.forEach((testCase: any) => {
+          testCase.Output = "No code provided, please write some code to run";
+          testCase.TimeAndMemory = { Time: "0", Memory: "0" };
+        });
+        publishRunResult(runSlug, runTestCases);
+        return;
+      }
 
-    const hasJudge0Verdict = await executeCode(code, timeLimit);
-    setIsRunning(false);
+      // Record the run before Judge0 gets the code, so a closed panel still counts it.
+      const runRecord = isProduction
+        ? await startUsageRecord(USAGE_EVENT_KINDS.JUDGE0_CODE_RUN, {
+            handle: userId,
+            language,
+            problemUrl,
+            problemName,
+            code,
+          })
+        : null;
 
-    // Send the verdict without a wait: the usage API never delays the run.
-    const runStatus = resolveRunStatus(testCases);
-    if (runRecord) {
-      void finishUsageRecord(runRecord, runStatus);
-    }
+      // Run on Judge0, then hand the result to the problem the run started on.
+      const hasJudge0Verdict = await executeCode(code, timeLimit, runTestCases);
+      publishRunResult(runSlug, runTestCases);
 
-    // Count the run, and show the feedback card when the run is Accepted and the card is due.
-    if (isProduction) {
-      void trackFeedbackRun({ handle: userId, status: runStatus, hasJudge0Verdict }).then((isCardDue) => {
-        if (isCardDue) {
-          setIsFeedbackCardVisible(true);
-        }
-      });
+      // Send the verdict without a wait: the usage API never delays the run.
+      const runStatus = resolveRunStatus(runTestCases);
+      if (runRecord) {
+        void finishUsageRecord(runRecord, runStatus);
+      }
+
+      // Count the run, and show the feedback card when the run is Accepted and the card is due.
+      if (isProduction) {
+        void trackFeedbackRun({ handle: userId, status: runStatus, hasJudge0Verdict }).then((isCardDue) => {
+          if (isCardDue) {
+            setIsFeedbackCardVisible(true);
+          }
+        });
+      }
+    } finally {
+      setRunningSlug(null);
     }
   };
 
