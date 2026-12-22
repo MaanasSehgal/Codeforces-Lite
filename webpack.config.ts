@@ -14,6 +14,7 @@ const config: webpack.Configuration = {
     // Loaded by the Chrome service worker through importScripts.
     usageFlush: path.resolve(__dirname, "src/serviceWorker/usageFlush.ts"),
     uninstallUrl: path.resolve(__dirname, "src/serviceWorker/uninstallUrl.ts"),
+    pageViews: path.resolve(__dirname, "src/serviceWorker/pageViews.ts"),
   },
   output: {
     path: path.resolve(__dirname, `dist/${targetBrowser}`),

@@ -84,6 +84,13 @@ browserAPI.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
+// Counts this page view for the daily visitors metric, with the logged-in handle when there is one.
+whenDomReady(() => {
+  const profileHref = document.querySelector('a[href^="/profile/"]')?.getAttribute("href") ?? "";
+  const handle = profileHref.split("/profile/")[1] ?? "";
+  browserAPI.runtime.sendMessage({ type: "CODEFORCES_PAGE_VIEW", handle }).catch(() => {});
+});
+
 browserAPI.runtime.onMessage.addListener((message, sendResponse) => {
   if (message.type === "APPLY_CUSTOM_THEME") {
     applyCustomThemeSettings(message.settings);
