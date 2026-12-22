@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { MessageSquare, X } from "lucide-react";
 import { toast } from "sonner";
@@ -64,7 +65,11 @@ interface FeedbackFormBodyProps extends FeedbackFormProps {
  */
 const FeedbackForm: React.FC<FeedbackFormProps> = ({ monacoInstanceRef }) => {
   const origin = useCFStore((state) => state.feedbackFormOrigin);
-  return origin ? <FeedbackFormBody monacoInstanceRef={monacoInstanceRef} origin={origin} /> : null;
+  return (
+    <AnimatePresence>
+      {origin && <FeedbackFormBody monacoInstanceRef={monacoInstanceRef} origin={origin} />}
+    </AnimatePresence>
+  );
 };
 
 export default FeedbackForm;
@@ -165,10 +170,14 @@ const FeedbackFormBody: React.FC<FeedbackFormBodyProps> = ({ monacoInstanceRef, 
   }, [origin]);
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-label="Send feedback"
       className="fixed inset-0 z-30 flex flex-col bg-white dark:bg-[#111111]"
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 16 }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
     >
       <div className="w-full flex border-b border-gray-200 dark:border-zinc-700 justify-between text-xl text-black py-2 px-2">
         <div className="w-5" />
@@ -281,6 +290,6 @@ const FeedbackFormBody: React.FC<FeedbackFormBodyProps> = ({ monacoInstanceRef, 
           {isSending ? "Sending..." : "Send"}
         </button>
       </form>
-    </div>
+    </motion.div>
   );
 };

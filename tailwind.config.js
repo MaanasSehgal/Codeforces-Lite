@@ -17,6 +17,22 @@ export default {
           400: "#a1a1aa",
         },
       },
+      keyframes: {
+        "fade-in-up": {
+          "0%": { opacity: "0", transform: "translateY(8px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        "gradient-flow": {
+          "0%": { backgroundPosition: "0% 50%" },
+          "100%": { backgroundPosition: "200% 50%" },
+        },
+        "backdrop-in": { "0%": { opacity: "0" }, "100%": { opacity: "1" } },
+      },
+      animation: {
+        "fade-in-up": "fade-in-up 320ms ease-out both",
+        "gradient-flow": "gradient-flow 6s linear infinite",
+        "backdrop-in": "backdrop-in 200ms ease-out both",
+      },
     },
   },
   plugins: [],

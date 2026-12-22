@@ -16,7 +16,7 @@ export const useCodeManagement = (
     if (!currentSlug) {
       return;
     }
-    const { code, cursorOffset } = readTemplateWithCursor();
+    const { code, cursorOffset } = readTemplateWithCursor(useCFStore.getState().language);
     loadCodeWithCursor(monacoInstanceRef.current, code, cursorOffset);
   };
 

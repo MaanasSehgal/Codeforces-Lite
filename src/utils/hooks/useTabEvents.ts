@@ -62,7 +62,9 @@ export const useTabEvents = () => {
           // Falls back to the template when there is no saved entry, and also when the
           // saved entry is empty, which is what a problem opened and never typed in leaves.
           const savedEntry = getSavedCode(newSlug);
-          const { code, cursorOffset } = savedEntry?.code ? savedEntry : readTemplateWithCursor();
+          const { code, cursorOffset } = savedEntry?.code
+            ? savedEntry
+            : readTemplateWithCursor(useCFStore.getState().language);
           loadCodeWithCursor(editor, code, cursorOffset);
           loadTestCases({ slug: newSlug });
         } else {

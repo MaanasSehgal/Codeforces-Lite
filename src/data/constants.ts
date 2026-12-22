@@ -23,6 +23,9 @@ export const FEEDBACK_EVENT_URL = `${FEEDBACK_API_BASE_URL}/api/feedback/event`;
 export const FEEDBACK_REPORT_URL = `${FEEDBACK_API_BASE_URL}/api/feedback`;
 export const UNINSTALL_SURVEY_URL = `${FEEDBACK_API_BASE_URL}/bye`;
 
+// Free learning resources, with the Codeforces Lite referral code.
+export const LEARN_CP_SHEET_URL = "https://www.tle-eliminators.com/cp-sheet?ref=CODEFORCESLITE";
+
 // When the feedback card shows. A use is a run or a submit. Jitter is the random delay between
 // the use that reaches minUses and the first show, in hours. Snooze is in days.
 export const FEEDBACK_PROMPT_RULES = Object.freeze({
