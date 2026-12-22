@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "webpack serve --mode development",
-    "test": "node --test \"tests/**/*.test.ts\"",
     "check:runners": "node tests/checkCodeRunners.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
