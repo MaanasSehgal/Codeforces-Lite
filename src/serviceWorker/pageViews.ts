@@ -4,7 +4,7 @@
  * `public/assets/scripts/serviceWorker.js`.
  */
 import { browserAPI } from "src/utils/browser/browserDetect";
-import { recordPageView } from "src/utils/services/pageViewService";
+import PageViewService from "src/utils/services/pageViewService";
 
 /**
  * Type of the message that the content script sends on each Codeforces page load.
@@ -15,6 +15,6 @@ const PAGE_VIEW_MESSAGE_TYPE = "CODEFORCES_PAGE_VIEW";
 browserAPI.runtime.onMessage.addListener((message) => {
   const { type, handle = "" } = message ?? {};
   if (type === PAGE_VIEW_MESSAGE_TYPE) {
-    void recordPageView(typeof handle === "string" ? handle : "");
+    void PageViewService.recordPageView(typeof handle === "string" ? handle : "");
   }
 });
