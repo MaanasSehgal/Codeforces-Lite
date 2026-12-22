@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "webpack serve --mode development",
+    "test": "node --test \"tests/**/*.test.ts\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "clean": "node -e \"const fs=require('fs'); fs.rmSync('./dist',{recursive:true,force:true});\"",
