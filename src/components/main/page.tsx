@@ -104,7 +104,9 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
       }
 
       const savedEntry = getSavedCode(newSlug);
-      const { code, cursorOffset } = savedEntry?.code ? savedEntry : readTemplateWithCursor();
+      const { code, cursorOffset } = savedEntry?.code
+        ? savedEntry
+        : readTemplateWithCursor(useCFStore.getState().language);
       loadCodeWithCursor(monacoInstanceRef.current, code, cursorOffset);
       loadTestCases({ slug: newSlug });
     };

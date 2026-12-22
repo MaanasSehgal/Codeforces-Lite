@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { clearSavedCode } from "./storage/codeStorage";
+import { saveTemplate } from "./storage/templateStorage";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 export const deleteCodesFromLocalStorage = () => {
@@ -11,12 +12,20 @@ export const deleteCodesFromLocalStorage = () => {
   }
 };
 
-export const handleSaveTemplate = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
+/**
+ * Saves the editor contents as the template of one language and confirms it with a toast.
+ *
+ * @param {monaco.editor.IStandaloneCodeEditor | null} editor - The template editor.
+ * @param {string} language - An editor language value, such as `cpp`.
+ */
+export const handleSaveTemplate = (
+  editor: monaco.editor.IStandaloneCodeEditor | null,
+  language: string
+) => {
   if (!editor) {
     toast.error("Editor not found!");
     return;
   }
-  const editorValue = editor.getValue();
-  localStorage.setItem("template", editorValue);
-  toast.success("Saved successfully!");
+  saveTemplate(language, editor.getValue());
+  toast.success("Template saved");
 };
