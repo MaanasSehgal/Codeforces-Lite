@@ -9,3 +9,5 @@ importScripts("extractTestcases/extractTestcases.js");
 importScripts("/usageFlush.bundle.js");
 // Points the uninstall page at the survey.
 importScripts("/uninstallUrl.bundle.js");
+// Counts Codeforces page views and sends the daily counts.
+importScripts("/pageViews.bundle.js");

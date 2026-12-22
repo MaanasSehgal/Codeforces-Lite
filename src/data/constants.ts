@@ -23,6 +23,9 @@ export const FEEDBACK_EVENT_URL = `${FEEDBACK_API_BASE_URL}/api/feedback/event`;
 export const FEEDBACK_REPORT_URL = `${FEEDBACK_API_BASE_URL}/api/feedback`;
 export const UNINSTALL_SURVEY_URL = `${FEEDBACK_API_BASE_URL}/bye`;
 
+// Receives the daily Codeforces page view counts. It shares the origin of the usage API.
+export const VISITS_API_URL = `${FEEDBACK_API_BASE_URL}/api/visits`;
+
 // When the feedback card shows. A use is a run or a submit. Jitter is the random delay between
 // the use that reaches minUses and the first show, in hours. Snooze is in days.
 export const FEEDBACK_PROMPT_RULES = Object.freeze({
