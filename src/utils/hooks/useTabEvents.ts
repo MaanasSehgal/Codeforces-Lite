@@ -1,7 +1,7 @@
 import { useCFStore } from "src/zustand/useCFStore";
 import { getSlug } from "src/utils/helper";
 import { getSavedCode } from "src/utils/storage/codeStorage";
-import { saveCodeForSlug, saveTestCaseForSlug } from "src/utils/services/storageService";
+import ProblemStorageService from "src/utils/services/problem-storage-service";
 import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
 import { accessRestrictionMessage } from "src/data/constants";
 import { useTestCases } from "./useTestCases";
@@ -44,8 +44,8 @@ export const useTabEvents = () => {
         // leaves the panel showing the previous problem's code while the user
         // is looking at a different tab.
         try {
-          saveCodeForSlug(previousSlug, editor);
-          saveTestCaseForSlug(previousSlug, useCFStore.getState().testCases);
+          ProblemStorageService.saveCodeForSlug(previousSlug, editor);
+          ProblemStorageService.saveTestCaseForSlug(previousSlug, useCFStore.getState().testCases);
         } catch (error) {
           console.error("Failed to save before tab switch:", error);
         }

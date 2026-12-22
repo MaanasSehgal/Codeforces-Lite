@@ -4,7 +4,7 @@ import "./App.css";
 import Options from "./components/options/page";
 import Main from "./components/main/page";
 import { isProduction } from "src/data/constants";
-import { flushUsageOutbox } from "src/utils/services/usageService";
+import RunSubmitAnalyticsService from "src/utils/services/run-submit-analytics-service";
 
 const App = () => {
   const [showOptions, setShowOptions] = useState<boolean>(false);
@@ -15,7 +15,7 @@ const App = () => {
   // Send the usage records that an earlier panel could not send.
   useEffect(() => {
     if (isProduction) {
-      void flushUsageOutbox();
+      void RunSubmitAnalyticsService.flushUsageOutbox();
     }
   }, []);
 

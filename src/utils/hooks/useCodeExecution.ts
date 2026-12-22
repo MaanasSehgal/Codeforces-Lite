@@ -8,27 +8,24 @@ import {
   isProduction,
   runProblemChangedMessage,
 } from "src/data/constants";
-import {
-  finishUsageRecord,
-  resolveRunStatus,
-  startUsageRecord,
+import RunSubmitAnalyticsService, {
   USAGE_EVENT_KINDS,
-} from "src/utils/services/usageService";
+} from "src/utils/services/run-submit-analytics-service";
 import { getProblemName } from "src/utils/dom/getProblemName";
 import { getUserId } from "src/utils/dom/getUserId";
 import { getTimeLimit } from "src/utils/dom/getTimeLimit";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
 import { getActiveTab } from "src/utils/browser/getActiveTab";
 import { getSlug } from "src/utils/helper";
-import { saveTestCaseForSlug } from "src/utils/services/storageService";
+import ProblemStorageService from "src/utils/services/problem-storage-service";
 import type { TestCaseArray } from "src/types/types";
-import { trackFeedbackRun } from "src/utils/services/feedbackService";
+import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
 import {
   describeRejectedRunnerRequest,
   isRunnerDownAnswer,
   RUNNER_DOWN_MESSAGE,
 } from "src/utils/runnerOutage";
-import { clearRunnerFailures, saveRunnerFailure } from "src/utils/services/runnerOutageService";
+import RunnerOutageService from "src/utils/services/runner-outage-service";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
@@ -140,7 +137,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
    */
   const publishRunResult = (runSlug: string | null, runTestCases: TestCaseArray) => {
     // Keep the result for a reload and for a return to the problem.
-    saveTestCaseForSlug(runSlug, runTestCases);
+    ProblemStorageService.saveTestCaseForSlug(runSlug, runTestCases);
 
     // Show a copy when the problem is open, so later writes of the run stay out of the panel.
     if (useCFStore.getState().currentSlug === runSlug) {
@@ -165,7 +162,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 
     // Count the down answer, and pause Run when the outage repeats.
     if (isRunnerDown) {
-      setRunnerDownUntilMs(saveRunnerFailure());
+      setRunnerDownUntilMs(RunnerOutageService.saveRunnerFailure());
     }
   };
 
@@ -401,7 +398,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       // A verdict from Judge0 ends any outage.
       const hasVerdict = await executeCodeJudge0(code, timeLimit, runTestCases);
       if (hasVerdict) {
-        clearRunnerFailures();
+        RunnerOutageService.clearRunnerFailures();
         setRunnerDownUntilMs(null);
       }
       return hasVerdict;
@@ -494,7 +491,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 
       // Record the run before Judge0 gets the code, so a closed panel still counts it.
       const runRecord = isProduction
-        ? await startUsageRecord(USAGE_EVENT_KINDS.JUDGE0_CODE_RUN, {
+        ? await RunSubmitAnalyticsService.startUsageRecord(USAGE_EVENT_KINDS.JUDGE0_CODE_RUN, {
             handle: userId,
             language,
             problemUrl,
@@ -508,14 +505,18 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       publishRunResult(runSlug, runTestCases);
 
       // Send the verdict without a wait: the usage API never delays the run.
-      const runStatus = resolveRunStatus(runTestCases);
+      const runStatus = RunSubmitAnalyticsService.resolveRunStatus(runTestCases);
       if (runRecord) {
-        void finishUsageRecord(runRecord, runStatus);
+        void RunSubmitAnalyticsService.finishUsageRecord(runRecord, runStatus);
       }
 
       // Count the run, and show the feedback card when the run is Accepted and the card is due.
       if (isProduction) {
-        void trackFeedbackRun({ handle: userId, status: runStatus, hasJudge0Verdict }).then((isCardDue) => {
+        void FeedbackPromptService.trackFeedbackRun({
+          handle: userId,
+          status: runStatus,
+          hasJudge0Verdict,
+        }).then((isCardDue) => {
           if (isCardDue) {
             setIsFeedbackCardVisible(true);
           }

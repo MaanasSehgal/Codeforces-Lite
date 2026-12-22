@@ -4,7 +4,7 @@ import themesJSON from "../../themes/themelist.json";
 import { DEFAULT_EDITOR_SETTINGS, DEFAULT_SHORTCUT_SETTINGS } from "src/data/constants";
 import type { FeedbackOrigin } from "src/utils/feedback/feedbackRules";
 import { resolveStoredFontSize, resolveStoredLanguage } from "src/utils/languages";
-import { readRunnerDownUntilMs } from "src/utils/services/runnerOutageService";
+import RunnerOutageService from "src/utils/services/runner-outage-service";
 
 interface CFStoreInterface {
   language: string;
@@ -70,7 +70,7 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
     JSON.parse(localStorage.getItem("shortcutSettings") ?? "null") ?? DEFAULT_SHORTCUT_SETTINGS,
   isFeedbackCardVisible: false,
   feedbackFormOrigin: null,
-  runnerDownUntilMs: readRunnerDownUntilMs(),
+  runnerDownUntilMs: RunnerOutageService.readRunnerDownUntilMs(),
 
   // Actions
   setLanguage: (language) => set({ language }),

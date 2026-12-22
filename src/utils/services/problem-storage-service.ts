@@ -1,0 +1,102 @@
+import { toast } from "sonner";
+import type { TestCaseArray } from "src/types/types";
+import {
+  getTotalCodeSize,
+  saveCode,
+  saveTestCases,
+  SaveOutcome,
+} from "src/utils/storage/codeStorage";
+import { SINGLE_CODE_LIMIT_BYTES } from "src/data/constants";
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
+
+/**
+ * Saves the editor code and the test cases of a problem to browser storage, and tells the user
+ * once when a save is refused.
+ */
+class ProblemStorageService {
+  /**
+   * Slugs whose save failure has already been reported, so the autosave debounce does not
+   * raise a toast every keystroke. A slug leaves the set once it saves again, so freeing
+   * space or shrinking the file re-arms the warning.
+   */
+  #slugsWithReportedFailure = new Set<string>();
+
+  /**
+   * Reads the editor and persists it against `slug`. Synchronous on purpose: the save
+   * paths run from tab events and from page teardown, and an `await` in either creates
+   * a window where a second event interleaves and writes one problem's code under
+   * another problem's slug.
+   */
+  saveCodeForSlug(
+    slug: string | null,
+    editor: monaco.editor.IStandaloneCodeEditor | null
+  ): SaveOutcome {
+    if (!slug || !editor) {
+      return { status: "saved" };
+    }
+
+    const code = editor.getValue();
+    const position = editor.getPosition();
+    const cursorOffset = position ? editor.getModel()?.getOffsetAt(position) : undefined;
+
+    const saveOutcome = saveCode(slug, code, cursorOffset);
+    this.#reportOutcome(slug, saveOutcome);
+    return saveOutcome;
+  }
+
+  /**
+   * Saves the test cases of a problem. Does nothing without a slug or without test cases.
+   */
+  saveTestCaseForSlug(slug: string | null, testCasesToSave: TestCaseArray) {
+    if (!slug || !testCasesToSave?.testCases?.length) {
+      return;
+    }
+    saveTestCases(slug, testCasesToSave);
+  }
+
+  /**
+   * Returns the total size in bytes of the saved codes.
+   */
+  initializeStorage(): number {
+    return getTotalCodeSize();
+  }
+
+  /**
+   * A refused save is indistinguishable from the disappearing-code bug this whole path
+   * exists to prevent, so the user is told once per problem which of the two limits
+   * they hit and what to do about it.
+   */
+  #reportOutcome(slug: string, saveOutcome: SaveOutcome) {
+    if (saveOutcome.status === "saved") {
+      this.#slugsWithReportedFailure.delete(slug);
+      return;
+    }
+
+    if (this.#slugsWithReportedFailure.has(slug)) {
+      return;
+    }
+    this.#slugsWithReportedFailure.add(slug);
+
+    if (saveOutcome.status === "storage-full") {
+      toast.error(
+        "Browser storage is full, so this code could not be saved. Delete saved codes from Settings to free up space.",
+        { duration: 8000 }
+      );
+      return;
+    }
+
+    toast.error(
+      `Code is too large to save (${this.#convertToMegabytes(saveOutcome.size)}MB, limit ${this.#convertToMegabytes(SINGLE_CODE_LIMIT_BYTES)}MB). It will not be restored later.`,
+      { duration: 8000 }
+    );
+  }
+
+  /**
+   * Returns a byte count as megabytes with one decimal.
+   */
+  #convertToMegabytes(byteCount: number): string {
+    return (byteCount / (1024 * 1024)).toFixed(1);
+  }
+}
+
+export default new ProblemStorageService();

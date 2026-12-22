@@ -11,8 +11,8 @@ import { useCodeExecution } from "src/utils/hooks/useCodeExecution";
 import { useCodeManagement } from "src/utils/hooks/useCodeManagement";
 import { useTestCases } from "src/utils/hooks/useTestCases";
 import { useTabEvents } from "src/utils/hooks/useTabEvents";
-import { handleSubmission } from "src/utils/services/submissionService";
-import { initializeStorage } from "src/utils/services/storageService";
+import CodeforcesSubmitService from "src/utils/services/codeforces-submit-service";
+import ProblemStorageService from "src/utils/services/problem-storage-service";
 import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
 import {
   accessRestrictionMessage,
@@ -75,7 +75,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
 
   useEffect(() => {
     const cleanup = setupTestCaseListener();
-    const size = initializeStorage();
+    const size = ProblemStorageService.initializeStorage();
     setTotalSize(size);
     return cleanup;
   }, []);
@@ -168,7 +168,11 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
           }
           event.stopPropagation();
           event.preventDefault();
-          handleSubmission(monacoInstanceRef.current, setIsSubmitting, language);
+          CodeforcesSubmitService.handleSubmission(
+            monacoInstanceRef.current,
+            setIsSubmitting,
+            language
+          );
           break;
         case reset:
           event.stopPropagation();
@@ -198,7 +202,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
       domNode.removeEventListener("keydown", handleKeyDown, { capture: true });
       domNode.removeEventListener("keyup", handleKeyUp, { capture: true });
     };
-  }, [showOptions, currentSlug, runCode, handleSubmission]);
+  }, [showOptions, currentSlug, runCode]);
 
   useEffect(() => {
     if (monacoInstanceRef.current) {
@@ -233,7 +237,11 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
       <TopBar
         theme={theme as "light" | "dark"}
         handleClick={() =>
-          handleSubmission(monacoInstanceRef.current, setIsSubmitting, language)
+          CodeforcesSubmitService.handleSubmission(
+            monacoInstanceRef.current,
+            setIsSubmitting,
+            language
+          )
         }
         setShowOptions={setShowOptions}
         language={language}

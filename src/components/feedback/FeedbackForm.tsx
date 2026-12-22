@@ -16,12 +16,7 @@ import {
   isFeedbackProblemUrl,
   validateFeedbackDraft,
 } from "src/utils/feedback/feedbackRules";
-import {
-  getLastRunStatus,
-  reportFeedbackAction,
-  resolveFeedbackHandle,
-  submitFeedbackReport,
-} from "src/utils/services/feedbackService";
+import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
 import { getProblemName } from "src/utils/dom/getProblemName";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
 import { getLanguageLabel } from "src/utils/languages";
@@ -120,20 +115,20 @@ const FeedbackFormBody: React.FC<FeedbackFormBodyProps> = ({ monacoInstanceRef, 
     // Send the report with the facts that the form attaches by itself.
     setIsSending(true);
     setErrorMessage("");
-    const handle = await resolveFeedbackHandle();
+    const handle = await FeedbackPromptService.resolveFeedbackHandle();
     const activeTabUrl = await safeRun({
       callerFunction: getProblemUrl,
       callerName: "FeedbackForm",
     });
     const trimmedEmail = email.trim();
-    const { isStored, status } = await submitFeedbackReport({
+    const { isStored, status } = await FeedbackPromptService.submitFeedbackReport({
       kind,
       text: text.trim(),
       email: trimmedEmail || undefined,
       handle,
       problemUrl: activeTabUrl && isFeedbackProblemUrl(activeTabUrl) ? activeTabUrl : undefined,
       language,
-      lastStatus: getLastRunStatus(),
+      lastStatus: FeedbackPromptService.getLastRunStatus(),
       code: isCodeAttached ? currentCode : undefined,
       origin,
     });
@@ -144,7 +139,11 @@ const FeedbackFormBody: React.FC<FeedbackFormBodyProps> = ({ monacoInstanceRef, 
       setErrorMessage(describeReportFailure(status));
       return;
     }
-    void reportFeedbackAction({ action: FEEDBACK_EVENT_ACTIONS.FORM_SENT, origin, handle });
+    void FeedbackPromptService.reportFeedbackAction({
+      action: FEEDBACK_EVENT_ACTIONS.FORM_SENT,
+      origin,
+      handle,
+    });
     toast.success("Thanks, your feedback is sent.");
     handleClose();
   };
@@ -152,8 +151,12 @@ const FeedbackFormBody: React.FC<FeedbackFormBodyProps> = ({ monacoInstanceRef, 
   // Record the open, and read the problem name for the code checkbox label.
   useEffect(() => {
     void (async () => {
-      const handle = await resolveFeedbackHandle();
-      void reportFeedbackAction({ action: FEEDBACK_EVENT_ACTIONS.FORM_OPENED, origin, handle });
+      const handle = await FeedbackPromptService.resolveFeedbackHandle();
+      void FeedbackPromptService.reportFeedbackAction({
+        action: FEEDBACK_EVENT_ACTIONS.FORM_OPENED,
+        origin,
+        handle,
+      });
       const readProblemName = await safeRun({
         callerFunction: getProblemName,
         callerName: "FeedbackForm",

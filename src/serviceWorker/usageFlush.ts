@@ -5,7 +5,7 @@
  */
 import { isProduction } from "src/data/constants";
 import { browserAPI } from "src/utils/browser/browserDetect";
-import { flushUsageOutbox } from "src/utils/services/usageService";
+import RunSubmitAnalyticsService from "src/utils/services/run-submit-analytics-service";
 
 /**
  * Least time in milliseconds between two flushes of one worker. A tab load starts a flush
@@ -29,7 +29,7 @@ const flushThrottled = () => {
     return;
   }
   lastFlushAt = now;
-  void flushUsageOutbox();
+  void RunSubmitAnalyticsService.flushUsageOutbox();
 };
 
 // Flush when the browser starts, and when a Codeforces page finishes a load.
