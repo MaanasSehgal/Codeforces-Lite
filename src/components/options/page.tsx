@@ -6,6 +6,7 @@ import { SettingsProps } from "src/types/types";
 import Footer from "src/components/global/Footer";
 import SettingsTopBar from "./ui/SettingsTopBar";
 import Options from "./ui/Options";
+import LearnCpCard from "src/components/global/LearnCpCard";
 import CodeEditor from "src/components/main/editor/CodeEditor";
 import { useCFStore } from "src/zustand/useCFStore";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
@@ -76,6 +77,7 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
         <SettingsTopBar theme={theme} setShowOptions={setShowOptions} />
 
         <div className="w-full h-full overflow-y-auto px-4">
+          <LearnCpCard className="mx-auto mt-4 w-full max-w-3xl" />
           <Options
             theme={theme}
             setTheme={setTheme}

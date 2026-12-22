@@ -4,6 +4,7 @@ import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { formatCode, getSlug } from "src/utils/helper";
 import { getSavedCode } from "src/utils/storage/codeStorage";
 import { useCodePersistence } from "src/utils/hooks/useCodePersistence";
+import PanelHome from "src/components/main/home/PanelHome";
 import TopBar from "./editor/TopBar";
 import TestCases from "./testcases/TestCases";
 import { ResizablePanel } from "src/components/global/ResizablePanel";
@@ -254,7 +255,8 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
         handleFormatCode={handleFormatCode}
       />
 
-      <div className="w-full h-[calc(100vh-88px)]">
+      <div className="relative w-full h-[calc(100vh-88px)]">
+        {!currentSlug && <PanelHome />}
         <ResizablePanel
           top={
             <CodeEditor
