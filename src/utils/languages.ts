@@ -75,18 +75,20 @@ export const getLanguageLabel = (language: string): string =>
   LANGUAGE_OPTIONS.find(({ value }) => value === language)?.label ?? language;
 
 /**
- * Selects a language in the Codeforces language dropdown and reports the option it chose.
+ * Finds a language in the Codeforces language dropdown and reports the option it found.
  * Runs inside the Codeforces page through `scripting.executeScript`, so it must not use any
  * outside variable or import.
  *
  * @param {string} preferredValue - Option value to pick when the dropdown has it.
  * @param {string} namePattern - Regular expression source that matches the language's option names.
- * @returns {string | null} The chosen option's name. Null when the page has no dropdown or no match.
+ * @param {boolean} shouldSelect - True to also select the option in the dropdown.
+ * @returns {{ value: string, name: string } | null} The option's `programTypeId` and name. Null when the page has no dropdown or no match.
  */
-export const selectCodeforcesLanguage = (
+export const pickCodeforcesLanguage = (
   preferredValue: string,
-  namePattern: string
-): string | null => {
+  namePattern: string,
+  shouldSelect: boolean
+): { value: string; name: string } | null => {
   const languageSelect = document.querySelector(
     'select[name="programTypeId"]'
   ) as HTMLSelectElement | null;
@@ -135,11 +137,12 @@ export const selectCodeforcesLanguage = (
     return null;
   }
 
-  if (languageSelect.value !== chosenOption.value) {
-    languageSelect.value = chosenOption.value;
+  const { value: chosenValue } = chosenOption;
+  if (shouldSelect && languageSelect.value !== chosenValue) {
+    languageSelect.value = chosenValue;
     languageSelect.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  return chosenOption.textContent?.trim() ?? chosenOption.value;
+  return { value: chosenValue, name: chosenOption.textContent?.trim() || chosenValue };
 };
 
 /**
@@ -159,13 +162,44 @@ export const selectLanguageInTab = (tabId: number, language: string): Promise<st
     browserAPI.scripting.executeScript(
       {
         target: { tabId },
-        func: selectCodeforcesLanguage,
-        args: [matcher.preferredValue, matcher.namePattern],
+        func: pickCodeforcesLanguage,
+        args: [matcher.preferredValue, matcher.namePattern, true],
       },
       (injectionResults) => {
         // Reading lastError marks it handled; an unscriptable tab yields no results.
         void browserAPI.runtime.lastError;
-        resolve((injectionResults?.[0]?.result as string | null | undefined) ?? null);
+        const pickedOption = injectionResults?.[0]?.result as { name: string } | null | undefined;
+        resolve(pickedOption?.name ?? null);
+      }
+    );
+  });
+};
+
+/**
+ * Finds the Codeforces `programTypeId` of the editor language in a tab, and leaves the
+ * dropdown as it is. Resolves to the preferred id when the tab has no dropdown or no match,
+ * and to null when the editor language has no Codeforces match.
+ *
+ * @param {number} tabId - The Codeforces problem tab.
+ * @param {string} language - An editor language value, such as `cpp`.
+ */
+export const findLanguageIdInTab = (tabId: number, language: string): Promise<string | null> => {
+  const matcher = CODEFORCES_LANGUAGE_MATCHERS[language];
+  if (!matcher) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    browserAPI.scripting.executeScript(
+      {
+        target: { tabId },
+        func: pickCodeforcesLanguage,
+        args: [matcher.preferredValue, matcher.namePattern, false],
+      },
+      (injectionResults) => {
+        // Reading lastError marks it handled; an unscriptable tab yields no results.
+        void browserAPI.runtime.lastError;
+        const pickedOption = injectionResults?.[0]?.result as { value: string } | null | undefined;
+        resolve(pickedOption?.value ?? matcher.preferredValue);
       }
     );
   });
