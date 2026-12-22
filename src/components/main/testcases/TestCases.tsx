@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TestCase } from "src/types/types";
 import { MAX_TEST_CASES } from "src/data/constants";
+import { RUNNER_ERROR_HEADING } from "src/utils/runnerOutage";
 import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { CircleX, Plus, Copy, Check, RotateCcw, Terminal, LoaderCircle } from "lucide-react";
 import TestCaseNotAccess from "./TestCaseNotAccess";
@@ -83,7 +84,7 @@ const TestCases = () => {
                       : testCases.ErrorMessage.includes("No code provided")
                         ? "No code provided"
                         : testCases.ErrorMessage.includes("Internal Error")
-                          ? "Internal Error"
+                          ? RUNNER_ERROR_HEADING
                           : "Wrong Answer"}
         </div>
       );

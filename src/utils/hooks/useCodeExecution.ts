@@ -25,7 +25,6 @@ import {
   isRunnerDownAnswer,
   RUNNER_DOWN_MESSAGE,
 } from "src/utils/runnerOutage";
-import RunnerOutageService from "src/utils/services/runner-outage-service";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
@@ -109,12 +108,10 @@ export const mergeErrorMessage = (
  * `outputLine` is the text each test case shows for a rejection.
  */
 class RunnerAnswerError extends Error {
-  isRunnerDown: boolean;
   outputLine: string;
 
-  constructor(isRunnerDown: boolean, outputLine: string) {
+  constructor(outputLine: string) {
     super(outputLine);
-    this.isRunnerDown = isRunnerDown;
     this.outputLine = outputLine;
   }
 }
@@ -124,7 +121,6 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   const setRunningSlug = useCFStore((state: any) => state.setRunningSlug);
   const setTestCases = useCFStore((state: any) => state.setTestCases);
   const setIsFeedbackCardVisible = useCFStore((state: any) => state.setIsFeedbackCardVisible);
-  const setRunnerDownUntilMs = useCFStore((state: any) => state.setRunnerDownUntilMs);
 
   const resetStates = () => {
     setRunningSlug(null);
@@ -146,24 +142,15 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   };
 
   /**
-   * Writes a Judge0 answer error into the test cases of the run. A down answer also counts
-   * toward the outage that pauses Run.
+   * Writes a Judge0 answer error into the test cases of the run.
    */
-  const setRunnerAnswerError = (
-    { isRunnerDown, outputLine }: RunnerAnswerError,
-    runTestCases: TestCaseArray
-  ) => {
+  const setRunnerAnswerError = ({ outputLine }: RunnerAnswerError, runTestCases: TestCaseArray) => {
     // Show one clean line on every test case.
     runTestCases.ErrorMessage = "Internal Error";
     runTestCases.testCases.forEach((testCase: any) => {
       testCase.Output = outputLine;
       testCase.TimeAndMemory = { Time: "0", Memory: "0" };
     });
-
-    // Count the down answer, and pause Run when the outage repeats.
-    if (isRunnerDown) {
-      setRunnerDownUntilMs(RunnerOutageService.saveRunnerFailure());
-    }
   };
 
   /**
@@ -237,13 +224,13 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 
     // An answer that is not JSON comes from the gateway in front of a down Judge0.
     if (error instanceof SyntaxError) {
-      setRunnerAnswerError(new RunnerAnswerError(true, RUNNER_DOWN_MESSAGE), runTestCases);
+      setRunnerAnswerError(new RunnerAnswerError(RUNNER_DOWN_MESSAGE), runTestCases);
       return;
     }
 
     runTestCases.ErrorMessage = "Internal Error";
     runTestCases.testCases.forEach((testCase: any) => {
-      testCase.Output = "Something went wrong. Please try again later or contact support.";
+      testCase.Output = "We could not run your code. Try again.";
       testCase.TimeAndMemory = { Time: "0", Memory: "0" };
     });
   };
@@ -395,13 +382,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
    */
   const executeCode = async (code: string, timeLimit: number, runTestCases: TestCaseArray) => {
     try {
-      // A verdict from Judge0 ends any outage.
-      const hasVerdict = await executeCodeJudge0(code, timeLimit, runTestCases);
-      if (hasVerdict) {
-        RunnerOutageService.clearRunnerFailures();
-        setRunnerDownUntilMs(null);
-      }
-      return hasVerdict;
+      return await executeCodeJudge0(code, timeLimit, runTestCases);
     } catch (error: any) {
       setCatchError(error, runTestCases);
       return false;
@@ -420,19 +401,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
 
     // Take the run lock before the first await, so a second press cannot start a second run.
-    const {
-      currentSlug: runSlug,
-      runningSlug,
-      testCases: shownTestCases,
-      runnerDownUntilMs,
-    } = useCFStore.getState();
+    const { currentSlug: runSlug, runningSlug, testCases: shownTestCases } = useCFStore.getState();
     if (runningSlug !== null) {
-      return;
-    }
-
-    // A paused Run, also from the keyboard shortcut, tells the user Judge0 is down.
-    if (runnerDownUntilMs !== null && runnerDownUntilMs > Date.now()) {
-      toast.error(RUNNER_DOWN_MESSAGE);
       return;
     }
     setRunningSlug(runSlug);
@@ -582,7 +552,7 @@ const handleExecutionStatus = (judgeResult: any, testCaseSet: any) => {
     12: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "Other") },
     13: {
       message: "Internal Error",
-      getOutput: () => "The code runner reported an internal error. Please try again later.",
+      getOutput: () => "The code runner failed to run this test. Please try again later.",
     },
     14: {
       message: "Runtime Error",
@@ -641,9 +611,9 @@ const reportApiLimitReached = () => {
 const readRunnerAnswerError = async (response: Response) => {
   const { status } = response;
   const responseText = await response.text().catch(() => "");
-  const isRunnerDown = isRunnerDownAnswer(status, responseText);
   return new RunnerAnswerError(
-    isRunnerDown,
-    isRunnerDown ? RUNNER_DOWN_MESSAGE : describeRejectedRunnerRequest(status, responseText)
+    isRunnerDownAnswer(status, responseText)
+      ? RUNNER_DOWN_MESSAGE
+      : describeRejectedRunnerRequest(status, responseText)
   );
 };

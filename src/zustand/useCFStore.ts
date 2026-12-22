@@ -4,7 +4,6 @@ import themesJSON from "../../themes/themelist.json";
 import { DEFAULT_EDITOR_SETTINGS, DEFAULT_SHORTCUT_SETTINGS } from "src/data/constants";
 import type { FeedbackOrigin } from "src/utils/feedback/feedbackRules";
 import { resolveStoredFontSize, resolveStoredLanguage } from "src/utils/languages";
-import RunnerOutageService from "src/utils/services/runner-outage-service";
 
 interface CFStoreInterface {
   language: string;
@@ -24,8 +23,6 @@ interface CFStoreInterface {
   shortcutSettings: ShortcutSettings;
   isFeedbackCardVisible: boolean;
   feedbackFormOrigin: FeedbackOrigin | null;
-  /** Time in milliseconds when a Run paused by a Judge0 outage is available again, or null when Run is not paused. */
-  runnerDownUntilMs: number | null;
 
   // Actions
   setLanguage: (language: string) => void;
@@ -42,7 +39,6 @@ interface CFStoreInterface {
   setShortcutSettings: (shortcutSettings: ShortcutSettings) => void;
   setIsFeedbackCardVisible: (isVisible: boolean) => void;
   setFeedbackFormOrigin: (origin: FeedbackOrigin | null) => void;
-  setRunnerDownUntilMs: (downUntilMs: number | null) => void;
 }
 
 /**
@@ -70,7 +66,6 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
     JSON.parse(localStorage.getItem("shortcutSettings") ?? "null") ?? DEFAULT_SHORTCUT_SETTINGS,
   isFeedbackCardVisible: false,
   feedbackFormOrigin: null,
-  runnerDownUntilMs: RunnerOutageService.readRunnerDownUntilMs(),
 
   // Actions
   setLanguage: (language) => set({ language }),
@@ -87,5 +82,4 @@ export const useCFStore = create<CFStoreInterface>((set) => ({
   setShortcutSettings: (shortcutSettings) => set({ shortcutSettings }),
   setIsFeedbackCardVisible: (isFeedbackCardVisible) => set({ isFeedbackCardVisible }),
   setFeedbackFormOrigin: (feedbackFormOrigin) => set({ feedbackFormOrigin }),
-  setRunnerDownUntilMs: (runnerDownUntilMs) => set({ runnerDownUntilMs }),
 }));
