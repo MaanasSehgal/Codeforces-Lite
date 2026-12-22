@@ -23,7 +23,6 @@ import { getSlug } from "src/utils/helper";
 import { saveTestCaseForSlug } from "src/utils/services/storageService";
 import type { TestCaseArray } from "src/types/types";
 import { trackFeedbackRun } from "src/utils/services/feedbackService";
-import { runOnCodeforces } from "src/utils/services/codeforcesRunService";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
@@ -347,37 +346,10 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   };
 
   /**
-   * Runs the code and writes every verdict into the test cases of the run. Codeforces Custom
-   * Invocation runs it first, with the login of the problem tab. Judge0 runs it when Codeforces
-   * cannot. A failure of both becomes the error message of the run.
-   * Returns true when a runner gave a verdict for every test case.
+   * Runs the code on Judge0 and writes every verdict into the test cases of the run.
+   * A failure becomes the error message of the run.
    */
-  const executeCode = async (
-    code: string,
-    timeLimit: number,
-    runTestCases: TestCaseArray,
-    runTabId: number
-  ) => {
-    // Run on Codeforces, and keep its verdicts when it gives one for every test case.
-    const { testCases: problemTestCases } = runTestCases;
-    const codeforcesVerdicts = await runOnCodeforces({
-      tabId: runTabId,
-      language,
-      code,
-      inputs: problemTestCases.map(({ Input }: any) => Input ?? ""),
-      timeLimitSeconds: timeLimit,
-    }).catch(() => null);
-    if (codeforcesVerdicts) {
-      problemTestCases.forEach((testCase: any, index: number) => {
-        const { output, errorMessage, TimeAndMemory } = codeforcesVerdicts[index];
-        testCase.Output = output;
-        testCase.TimeAndMemory = TimeAndMemory;
-        runTestCases.ErrorMessage = mergeErrorMessage(runTestCases.ErrorMessage, errorMessage) ?? "";
-      });
-      return true;
-    }
-
-    // Run on Judge0 when Codeforces cannot run the code.
+  const executeCode = async (code: string, timeLimit: number, runTestCases: TestCaseArray) => {
     try {
       return await executeCodeJudge0(code, timeLimit, runTestCases);
     } catch (error: any) {
@@ -445,7 +417,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       });
       publishRunResult(runSlug, runTestCases);
 
-      // An empty editor ends the run with a message and no runner call.
+      // An empty editor ends the run with a message and no Judge0 call.
       if (!code) {
         runTestCases.ErrorMessage = "No code provided";
         problemTestCases.forEach((testCase: any) => {
@@ -456,7 +428,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         return;
       }
 
-      // Record the run before a runner gets the code, so a closed panel still counts it.
+      // Record the run before Judge0 gets the code, so a closed panel still counts it.
       const runRecord = isProduction
         ? await startUsageRecord(USAGE_EVENT_KINDS.JUDGE0_CODE_RUN, {
             handle: userId,
@@ -467,8 +439,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
           })
         : null;
 
-      // Run the code, then hand the result to the problem the run started on.
-      const hasJudge0Verdict = await executeCode(code, timeLimit, runTestCases, runTabId);
+      // Run on Judge0, then hand the result to the problem the run started on.
+      const hasJudge0Verdict = await executeCode(code, timeLimit, runTestCases);
       publishRunResult(runSlug, runTestCases);
 
       // Send the verdict without a wait: the usage API never delays the run.
