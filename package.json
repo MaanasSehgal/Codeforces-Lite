@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "webpack serve --mode development",
+    "check:runners": "node tests/checkCodeRunners.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "clean": "node -e \"const fs=require('fs'); fs.rmSync('./dist',{recursive:true,force:true});\"",
