@@ -49,11 +49,6 @@ export interface SettingsProps {
   setShowOptions: (showOptions: boolean) => void;
 }
 
-export interface OptionProps {
-  title: string;
-  children: ReactNode;
-}
-
 export interface TestCase {
   Testcase: number;
   Input: string;

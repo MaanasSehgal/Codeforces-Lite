@@ -1,7 +1,6 @@
 import {
-  CircleCheck,
-  CircleX,
   Code,
+  LayoutPanelTop,
   Moon,
   Settings,
   SunMedium,
@@ -11,21 +10,34 @@ import {
   Star,
 } from "lucide-react";
 import { OptionsProps } from "src/types/types";
-import Option from "./Option";
 import { useCFStore } from "src/zustand/useCFStore";
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import ThemeCustomizer from "./ThemeCustomizer";
 import { toast } from "sonner";
 import EditorSettings from "./EditorSettings";
 import ShortcutSettingsComponent from "./ShortcutSettings";
 import { deleteCodesFromLocalStorage } from "src/utils/localStorageHelper";
+import { getSavedCodeCount } from "src/utils/storage/codeStorage";
 import { FEEDBACK_ORIGINS } from "src/utils/feedback/feedbackRules";
 import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
 
-const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
-  const buttonClass =
-    "w-9 h-9 rounded-xl bg-gray-200 dark:bg-[#2a2a2a] hover:bg-gray-300 dark:hover:bg-[#3a3a3a] transition-all duration-200 flex justify-center items-center shadow-sm";
+/**
+ * One settings action: its icon, its label, and the state that colours it.
+ * - isActive: the setting it toggles is on.
+ * - isDanger: the action deletes data.
+ */
+type SettingPillProps = {
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+  isActive?: boolean;
+  isDanger?: boolean;
+};
 
+/**
+ * Shows the settings actions in groups (appearance, editor, support) and the panels they open.
+ */
+const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
   const currentUrl = useCFStore((state) => state.currentUrl);
   const setFeedbackFormOrigin = useCFStore((state) => state.setFeedbackFormOrigin);
   const [isThemeCustomizerOpen, setIsThemeCustomizerOpen] = useState(false);
@@ -63,6 +75,79 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
     }
   }, [currentUrl]);
 
+  // Group the settings by purpose; every action shows its icon and a label.
+  const iconColor = theme === "light" ? "#111111" : "#ffffff";
+  const isPageTweaksOn = changeUI === "true";
+  const settingGroups: { title: string; actions: SettingPillProps[] }[] = [
+    {
+      title: "Appearance",
+      actions: [
+        ...(theme === "dark"
+          ? [
+              {
+                label: "Theme colors",
+                icon: <Settings size={16} color={iconColor} />,
+                onClick: handlOpenThemeCustomizer,
+              },
+            ]
+          : []),
+        {
+          label: "Dark mode",
+          icon:
+            theme === "light" ? (
+              <Moon size={16} color={iconColor} />
+            ) : (
+              <SunMedium size={16} color={iconColor} />
+            ),
+          onClick: () => setTheme(theme === "light" ? "dark" : "light"),
+          isActive: theme === "dark",
+        },
+        {
+          label: "Restyle Codeforces",
+          icon: <LayoutPanelTop size={16} color={isPageTweaksOn ? "#22c55e" : "#9ca3af"} />,
+          onClick: () => setChangeUI(isPageTweaksOn ? "false" : "true"),
+          isActive: isPageTweaksOn,
+        },
+      ],
+    },
+    {
+      title: "Editor",
+      actions: [
+        {
+          label: "Editor settings",
+          icon: <Code size={16} color={iconColor} />,
+          onClick: () => setIsEditorSettingsOpen(true),
+        },
+        {
+          label: "Keyboard shortcuts",
+          icon: <Keyboard size={16} color={iconColor} />,
+          onClick: () => setIsShortcutSettingsOpen(true),
+        },
+        {
+          label: `Delete saved code (${getSavedCodeCount()})`,
+          icon: <Trash2 size={16} color="#ef4444" />,
+          onClick: handleDeleteSavedCodesClick,
+          isDanger: true,
+        },
+      ],
+    },
+    {
+      title: "Support",
+      actions: [
+        {
+          label: "Send feedback",
+          icon: <MessageSquare size={16} color={iconColor} />,
+          onClick: () => setFeedbackFormOrigin(FEEDBACK_ORIGINS.SETTINGS),
+        },
+        {
+          label: "Rate extension",
+          icon: <Star size={16} color="#eab308" />,
+          onClick: () => void FeedbackPromptService.openStoreReviewPage(FEEDBACK_ORIGINS.SETTINGS),
+        },
+      ],
+    },
+  ];
+
   return (
     <>
       <ThemeCustomizer
@@ -79,104 +164,53 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
         onClose={() => setIsShortcutSettingsOpen(false)}
       />
 
-      <div className="w-full py-4 max-w-3xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Option title="Appearance">
-            <div className="flex items-center gap-2">
-              {theme === "dark" && (
-                <button
-                  onClick={() => handlOpenThemeCustomizer()}
-                  className={buttonClass}
-                  title="Advanced theme settings"
-                  aria-label="Theme settings"
-                >
-                  <Settings size={20} color="#ffffff" />
-                </button>
-              )}
-
-              <button
-                onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-                className={buttonClass}
-                aria-label="Toggle theme"
-              >
-                {theme === "light" ? (
-                  <Moon size={20} color="#111111" />
-                ) : (
-                  <SunMedium size={20} color="#ffffff" />
-                )}
-              </button>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 py-3">
+        {settingGroups.map(({ title, actions }) => (
+          <section
+            key={title}
+            className="rounded-2xl bg-zinc-100 p-2.5 shadow-sm dark:bg-[#1a1a1a]"
+          >
+            <h3 className="mb-1.5 px-1 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              {title}
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {actions.map((action) => (
+                <SettingPill key={action.label} {...action} />
+              ))}
             </div>
-          </Option>
-          <Option title="Editor Settings">
-            <button
-              onClick={() => setIsEditorSettingsOpen(true)}
-              className={buttonClass}
-              title="Editor settings"
-            >
-              <Code color={theme === "light" ? "#111111" : "#ffffff"} />
-            </button>
-          </Option>
-          <Option title="Shortcut Settings">
-            <button
-              onClick={() => setIsShortcutSettingsOpen(true)}
-              className={buttonClass}
-              title="Shortcut settings"
-            >
-              <Keyboard color={theme === "light" ? "#111111" : "#ffffff"} />
-            </button>
-          </Option>
-
-          <Option title="Change UI">
-            <button
-              onClick={() => setChangeUI(changeUI === "true" ? "false" : "true")}
-              className={buttonClass}
-              aria-label="Toggle UI mode"
-            >
-              {changeUI === "true" ? (
-                <CircleCheck size={20} color="#22c55e" />
-              ) : (
-                <CircleX size={20} color="#ef4444" />
-              )}
-            </button>
-          </Option>
-
-          <Option title="Send feedback">
-            <button
-              onClick={() => setFeedbackFormOrigin(FEEDBACK_ORIGINS.SETTINGS)}
-              className={buttonClass}
-              title="Send feedback"
-              aria-label="Send feedback"
-            >
-              <MessageSquare color={theme === "light" ? "#111111" : "#ffffff"} size={20} />
-            </button>
-          </Option>
-
-          <Option title="Rate on Chrome Web Store">
-            <button
-              onClick={() =>
-                void FeedbackPromptService.openStoreReviewPage(FEEDBACK_ORIGINS.SETTINGS)
-              }
-              className={buttonClass}
-              title="Rate on Chrome Web Store"
-              aria-label="Rate on Chrome Web Store"
-            >
-              <Star color="#eab308" size={20} />
-            </button>
-          </Option>
-
-          <Option title="Delete Saved Codes">
-            <button
-              onClick={handleDeleteSavedCodesClick}
-              className={`${buttonClass} hover:bg-red-100 dark:hover:bg-red-900/30`}
-              aria-label="Delete saved codes"
-            >
-              <Trash2 size={20} color="#ef4444" />
-            </button>
-          </Option>
-        </div>
+          </section>
+        ))}
       </div>
     </>
   );
 };
 
 export default Options;
+
+/**
+ * Shows one settings action as a labelled button that presses in on click.
+ */
+const SettingPill = ({
+  label,
+  icon,
+  onClick,
+  isActive = false,
+  isDanger = false,
+}: SettingPillProps) => {
+  let toneClass = "border-transparent hover:bg-zinc-200 dark:hover:bg-[#2e2e2e]";
+  if (isDanger) {
+    toneClass = "border-transparent hover:bg-red-100 dark:hover:bg-red-900/30";
+  } else if (isActive) {
+    toneClass = "border-green-500/40 hover:bg-zinc-200 dark:hover:bg-[#2e2e2e]";
+  }
+
+  return (
+    <button
+      onClick={onClick}
+      className={`flex items-center gap-1.5 rounded-lg border bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 shadow-sm transition-all duration-150 active:scale-95 dark:bg-[#242424] dark:text-zinc-100 ${toneClass}`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+};
