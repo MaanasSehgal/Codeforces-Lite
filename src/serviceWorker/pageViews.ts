@@ -4,7 +4,7 @@
  * `public/assets/scripts/serviceWorker.js`.
  */
 import { browserAPI } from "src/utils/browser/browserDetect";
-import PageViewService from "src/utils/services/pageViewService";
+import PageViewService from "src/utils/services/page-view-service";
 
 /**
  * Type of the message that the content script sends on each Codeforces page load.
