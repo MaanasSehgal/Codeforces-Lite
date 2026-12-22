@@ -23,6 +23,12 @@ import { getSlug } from "src/utils/helper";
 import { saveTestCaseForSlug } from "src/utils/services/storageService";
 import type { TestCaseArray } from "src/types/types";
 import { trackFeedbackRun } from "src/utils/services/feedbackService";
+import {
+  describeRejectedRunnerRequest,
+  isRunnerDownAnswer,
+  RUNNER_DOWN_MESSAGE,
+} from "src/utils/runnerOutage";
+import { clearRunnerFailures, saveRunnerFailure } from "src/utils/services/runnerOutageService";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
@@ -63,11 +69,6 @@ const MAX_RESULT_POLL_RETRIES = 2;
 const RESULT_POLL_RETRY_DELAY_MS = 3000;
 
 /**
- * Maximum characters of a rejected request body that the output shows.
- */
-const MAX_REJECTION_DETAIL_LENGTH = 300;
-
-/**
  * Output shown when Judge0 still has the code queued or running after the last poll.
  */
 const STILL_QUEUED_OUTPUT = "The code runner is busy and did not finish in time. Please run again.";
@@ -106,11 +107,27 @@ export const mergeErrorMessage = (
   nextMessage: string | null
 ) => currentMessage || nextMessage;
 
+/**
+ * A Judge0 answer that is not a result: the code runner is down, or it rejects the request.
+ * `outputLine` is the text each test case shows for a rejection.
+ */
+class RunnerAnswerError extends Error {
+  isRunnerDown: boolean;
+  outputLine: string;
+
+  constructor(isRunnerDown: boolean, outputLine: string) {
+    super(outputLine);
+    this.isRunnerDown = isRunnerDown;
+    this.outputLine = outputLine;
+  }
+}
+
 export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
   const language = useCFStore((state: any) => state.language);
   const setRunningSlug = useCFStore((state: any) => state.setRunningSlug);
   const setTestCases = useCFStore((state: any) => state.setTestCases);
   const setIsFeedbackCardVisible = useCFStore((state: any) => state.setIsFeedbackCardVisible);
+  const setRunnerDownUntilMs = useCFStore((state: any) => state.setRunnerDownUntilMs);
 
   const resetStates = () => {
     setRunningSlug(null);
@@ -128,6 +145,27 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     // Show a copy when the problem is open, so later writes of the run stay out of the panel.
     if (useCFStore.getState().currentSlug === runSlug) {
       setTestCases(structuredClone(runTestCases));
+    }
+  };
+
+  /**
+   * Writes a Judge0 answer error into the test cases of the run. A down answer also counts
+   * toward the outage that pauses Run.
+   */
+  const setRunnerAnswerError = (
+    { isRunnerDown, outputLine }: RunnerAnswerError,
+    runTestCases: TestCaseArray
+  ) => {
+    // Show one clean line on every test case.
+    runTestCases.ErrorMessage = "Internal Error";
+    runTestCases.testCases.forEach((testCase: any) => {
+      testCase.Output = outputLine;
+      testCase.TimeAndMemory = { Time: "0", Memory: "0" };
+    });
+
+    // Count the down answer, and pause Run when the outage repeats.
+    if (isRunnerDown) {
+      setRunnerDownUntilMs(saveRunnerFailure());
     }
   };
 
@@ -195,6 +233,17 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       return;
     }
 
+    if (error instanceof RunnerAnswerError) {
+      setRunnerAnswerError(error, runTestCases);
+      return;
+    }
+
+    // An answer that is not JSON comes from the gateway in front of a down Judge0.
+    if (error instanceof SyntaxError) {
+      setRunnerAnswerError(new RunnerAnswerError(true, RUNNER_DOWN_MESSAGE), runTestCases);
+      return;
+    }
+
     runTestCases.ErrorMessage = "Internal Error";
     runTestCases.testCases.forEach((testCase: any) => {
       testCase.Output = "Something went wrong. Please try again later or contact support.";
@@ -229,6 +278,9 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     });
 
     const resultsResponse = await makeJudge0Request(endpoint, { method: "GET" });
+    if (!resultsResponse.ok) {
+      throw await readRunnerAnswerError(resultsResponse);
+    }
     return resultsResponse.json();
   };
 
@@ -280,12 +332,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       }
 
       if (!submitResponse.ok) {
-        const rejectionDetail = await describeRejectedRequest(submitResponse);
-        runTestCases.ErrorMessage = "Internal Error";
-        problemTestCases.forEach((testCase: any) => {
-          testCase.Output = rejectionDetail;
-          testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-        });
+        setRunnerAnswerError(await readRunnerAnswerError(submitResponse), runTestCases);
         return false;
       }
 
@@ -351,7 +398,13 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
    */
   const executeCode = async (code: string, timeLimit: number, runTestCases: TestCaseArray) => {
     try {
-      return await executeCodeJudge0(code, timeLimit, runTestCases);
+      // A verdict from Judge0 ends any outage.
+      const hasVerdict = await executeCodeJudge0(code, timeLimit, runTestCases);
+      if (hasVerdict) {
+        clearRunnerFailures();
+        setRunnerDownUntilMs(null);
+      }
+      return hasVerdict;
     } catch (error: any) {
       setCatchError(error, runTestCases);
       return false;
@@ -370,8 +423,19 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
 
     // Take the run lock before the first await, so a second press cannot start a second run.
-    const { currentSlug: runSlug, runningSlug, testCases: shownTestCases } = useCFStore.getState();
+    const {
+      currentSlug: runSlug,
+      runningSlug,
+      testCases: shownTestCases,
+      runnerDownUntilMs,
+    } = useCFStore.getState();
     if (runningSlug !== null) {
+      return;
+    }
+
+    // A paused Run, also from the keyboard shortcut, tells the user Judge0 is down.
+    if (runnerDownUntilMs !== null && runnerDownUntilMs > Date.now()) {
+      toast.error(RUNNER_DOWN_MESSAGE);
       return;
     }
     setRunningSlug(runSlug);
@@ -560,16 +624,6 @@ const hasUnfinishedResult = (judgeResults: any, isBatch: boolean) => {
 };
 
 /**
- * Builds the output line for a rejected Judge0 request, for example an unknown language
- * id or a gateway page. Reads the body as text because a gateway error is not JSON.
- */
-const describeRejectedRequest = async (response: Response) => {
-  const responseText = await response.text().catch(() => "");
-  const detail = responseText.trim().slice(0, MAX_REJECTION_DETAIL_LENGTH);
-  return `The code runner rejected the request (HTTP ${response.status}). ${detail}`.trim();
-};
-
-/**
  * Tells the user that the daily run limit is reached. A toast, not a popup: the user does
  * not need to dismiss it before they continue.
  */
@@ -577,5 +631,18 @@ const reportApiLimitReached = () => {
   toast.error(
     "Daily code execution limit reached. This resets tomorrow; custom API keys or paid plans aren't supported yet.",
     { duration: 8000 }
+  );
+};
+
+/**
+ * Reads a Judge0 answer that is not OK into a `RunnerAnswerError`.
+ */
+const readRunnerAnswerError = async (response: Response) => {
+  const { status } = response;
+  const responseText = await response.text().catch(() => "");
+  const isRunnerDown = isRunnerDownAnswer(status, responseText);
+  return new RunnerAnswerError(
+    isRunnerDown,
+    isRunnerDown ? RUNNER_DOWN_MESSAGE : describeRejectedRunnerRequest(status, responseText)
   );
 };
