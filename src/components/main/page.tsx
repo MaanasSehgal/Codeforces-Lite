@@ -106,6 +106,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
       const savedEntry = getSavedCode(newSlug);
       const { code, cursorOffset } = savedEntry?.code ? savedEntry : readTemplateWithCursor();
       loadCodeWithCursor(monacoInstanceRef.current, code, cursorOffset);
+      ProblemStorageService.rememberLoadedCode(monacoInstanceRef.current);
       loadTestCases({ slug: newSlug });
     };
 

@@ -2,6 +2,7 @@
  * @fileoverview Usage tracking for runs and submits. Each event is saved in an outbox in
  * extension storage before the action, sent once its status is known, and removed once the
  * usage API stores it. Records that stay unsent go in one batch on a later panel open.
+ * A run that the backend counts leaves the outbox unsent.
  */
 import { USAGE_API_URL } from "src/data/constants";
 import type { TestCaseArray } from "src/types/types";
@@ -17,10 +18,10 @@ const USAGE_OUTBOX_KEY_PREFIX = "usageOutbox.";
 
 /**
  * Age in milliseconds after which a record that waits for its status counts as unfinished.
- * It is longer than the slowest run (Judge0 waits plus two retry polls), so a run in another
- * open panel keeps its record. A run that takes longer reaches the API as Unfinished.
+ * It is much longer than the longest wait for the code runner, so a run in another open panel
+ * keeps its record. A run that takes longer reaches the API as Unfinished.
  */
-const MAX_USAGE_ACTION_DURATION_MS = 2 * 60 * 1000;
+const MAX_USAGE_ACTION_DURATION_MS = 5 * 60 * 1000;
 
 /**
  * Age in milliseconds after which the outbox drops a record unsent. The usage API rejects
@@ -78,17 +79,17 @@ export const USAGE_EVENT_DELIVERIES = Object.freeze({
 
 /**
  * What the user did.
- * - JUDGE0_CODE_RUN: a run of the sample test cases on Judge0.
+ * - CODE_RUN: a run of the sample test cases.
  * - CODEFORCES_SUBMISSION: a submit to Codeforces from the panel.
  */
 export const USAGE_EVENT_KINDS = Object.freeze({
-  JUDGE0_CODE_RUN: "run",
+  CODE_RUN: "run",
   CODEFORCES_SUBMISSION: "submit",
 } as const);
 
 /**
- * Statuses that the usage tracking sets itself. A run that fails sends its Judge0 error
- * message instead.
+ * Statuses that the usage tracking sets itself. A run that fails sends its error message
+ * instead.
  * - ACCEPTED: every test case has its expected output.
  * - WRONG_ANSWER: a test case has another output, or there are no test cases.
  * - SUBMITTED: the panel clicked the Codeforces submit button.
@@ -128,11 +129,12 @@ type UsageOutboxRecord = {
 
 /**
  * The fields a caller gives when a run or submit starts. Only the size of `code` is kept.
+ * `eventId` is for a caller that sends the same id elsewhere; without it the record gets a new one.
  */
-type UsageOutboxRecordInput = Pick<
+export type UsageOutboxRecordInput = Pick<
   UsageOutboxRecord,
   "handle" | "language" | "problemUrl" | "problemName"
-> & { code: string };
+> & { code: string; eventId?: string };
 
 /**
  * Keeps the usage outbox in extension storage and posts its records to the usage API.
@@ -153,35 +155,67 @@ class RunSubmitAnalyticsService {
   }
 
   /**
+   * Returns a new event id in ObjectId hex: 8 digits of Unix seconds, then 16 random digits.
+   * Needs no extension storage.
+   */
+  createEventId() {
+    const secondsHex = Math.floor(Date.now() / 1000)
+      .toString(16)
+      .padStart(8, "0");
+    const randomBytes = crypto.getRandomValues(new Uint8Array(8));
+    const randomHex = Array.from(randomBytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+      ""
+    );
+    return `${secondsHex}${randomHex}`;
+  }
+
+  /**
    * Saves a run or submit in the outbox before the action starts, so it counts even when the
    * panel closes before its status. Returns the record for `finishUsageRecord` and
-   * `discardUsageRecord`, or null when extension storage fails.
+   * `discardUsageRecord`, also when extension storage fails. Never throws.
    */
   async startUsageRecord(kind: UsageEventKind, recordInput: UsageOutboxRecordInput) {
-    const { code, ...recordFields } = recordInput;
+    const { code, eventId = this.createEventId(), ...recordFields } = recordInput;
     const usageRecord: UsageOutboxRecord = {
       ...recordFields,
       kind,
-      eventId: this.#createEventId(),
+      eventId,
       state: USAGE_OUTBOX_RECORD_STATES.AWAITING_STATUS,
       status: null,
-      codeBytes: new TextEncoder().encode(code).length,
+      codeBytes: this.#measureCodeBytes(code),
       occurredAt: new Date().toISOString(),
     };
-    return safeRun({
-      callerFunction: async () => {
-        await this.#saveRecords([usageRecord]);
-        return usageRecord;
-      },
+    await safeRun({
+      callerFunction: () => this.#saveRecords([usageRecord]),
       callerName: "RunSubmitAnalyticsService.startUsageRecord",
       shouldLogErrors: true,
-      errorCallback: () => null,
     });
+    return usageRecord;
+  }
+
+  /**
+   * Returns how a run is described to the runs route: its event id, the client and the code.
+   * `userData` and `codeInfo` have the field names that the usage API takes.
+   */
+  buildRunDetails({
+    eventId,
+    handle,
+    language,
+    problemUrl,
+    problemName,
+    code,
+  }: UsageOutboxRecordInput & { eventId: string }) {
+    const codeBytes = this.#measureCodeBytes(code);
+    return {
+      eventId,
+      userData: { ...this.#buildClientData(), handle },
+      codeInfo: { codeLanguage: language, problemUrl, problemName, codeBytes },
+    };
   }
 
   /**
    * Gives a record its status and sends it. Callers do not await it: no run or submit waits for
-   * the usage API. Never throws.
+   * the usage API. A record that extension storage cannot keep is still sent. Never throws.
    */
   async finishUsageRecord(usageRecord: UsageOutboxRecord, status: string) {
     const deliverableRecord: UsageOutboxRecord = {
@@ -189,19 +223,26 @@ class RunSubmitAnalyticsService {
       status,
       state: USAGE_OUTBOX_RECORD_STATES.AWAITING_DELIVERY,
     };
+
+    // Keep the status for a later flush.
     await safeRun({
-      callerFunction: async () => {
-        await this.#saveRecords([deliverableRecord]);
-        await this.#deliverRecords([deliverableRecord], USAGE_EVENT_DELIVERIES.SENT_LIVE);
-      },
+      callerFunction: () => this.#saveRecords([deliverableRecord]),
+      callerName: "RunSubmitAnalyticsService.finishUsageRecord",
+      shouldLogErrors: true,
+    });
+
+    // Send the record now.
+    await safeRun({
+      callerFunction: () =>
+        this.#deliverRecords([deliverableRecord], USAGE_EVENT_DELIVERIES.SENT_LIVE),
       callerName: "RunSubmitAnalyticsService.finishUsageRecord",
       shouldLogErrors: true,
     });
   }
 
   /**
-   * Removes a record whose action did not happen, for example a submit that found no submit
-   * button. Never throws.
+   * Removes a record that needs no report: its action did not happen (for example a submit that
+   * found no submit button), or the backend already counted it. Never throws.
    */
   async discardUsageRecord(usageRecord: UsageOutboxRecord) {
     await safeRun({
@@ -293,17 +334,10 @@ class RunSubmitAnalyticsService {
   }
 
   /**
-   * Returns a new ObjectId-shaped hex id: 8 hex digits of Unix seconds, then 16 random hex digits.
+   * Returns the size of the code in UTF-8 bytes.
    */
-  #createEventId() {
-    const secondsHex = Math.floor(Date.now() / 1000)
-      .toString(16)
-      .padStart(8, "0");
-    const randomBytes = crypto.getRandomValues(new Uint8Array(8));
-    const randomHex = Array.from(randomBytes, (byte) => byte.toString(16).padStart(2, "0")).join(
-      ""
-    );
-    return `${secondsHex}${randomHex}`;
+  #measureCodeBytes(code: string) {
+    return new TextEncoder().encode(code).length;
   }
 
   /**
@@ -384,9 +418,8 @@ class RunSubmitAnalyticsService {
   }
 
   /**
-   * Returns the client fields the usage API keeps per user. `sentAt` lets the API move each
-   * `occurredAt` onto its own clock. The service worker has no `localStorage`, so it sends no
-   * theme and UI choice, and the API keeps the stored ones.
+   * Returns the client fields the backend keeps per user. The service worker has no
+   * `localStorage`, so it sends no theme and UI choice, and the backend keeps the stored ones.
    */
   #buildClientData() {
     const { localStorage: panelStorage } = globalThis as { localStorage?: Storage };
@@ -395,7 +428,6 @@ class RunSubmitAnalyticsService {
       theme: panelStorage?.getItem("theme") ?? undefined,
       ui: panelStorage?.getItem("changeUI") ?? undefined,
       version: browserAPI.runtime.getManifest().version,
-      sentAt: new Date().toISOString(),
     };
   }
 
@@ -424,7 +456,8 @@ class RunSubmitAnalyticsService {
     const eventEntries = usageRecords.map((usageRecord) =>
       this.#buildEventEntry(usageRecord, delivery)
     );
-    const clientData = this.#buildClientData();
+    // `sentAt` lets the API move each `occurredAt` onto its own clock.
+    const clientData = { ...this.#buildClientData(), sentAt: new Date().toISOString() };
     const [singleEntry] = eventEntries;
     const requestBody =
       eventEntries.length === 1

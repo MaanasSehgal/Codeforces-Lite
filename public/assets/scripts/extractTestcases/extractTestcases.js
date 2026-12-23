@@ -53,7 +53,10 @@ const extractTestCases = async (tab) => {
 
 browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.requestTestCases) {
-    browserAPI.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    // The service worker has no window, so its current window can be another than the panel's.
+    const { windowId } = message;
+    const panelWindow = windowId === undefined ? { currentWindow: true } : { windowId };
+    browserAPI.tabs.query({ active: true, ...panelWindow }, (tabs) => {
       const activeTab = tabs[0];
       if (activeTab) {
         extractTestCases(activeTab);

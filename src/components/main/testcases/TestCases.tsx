@@ -8,6 +8,19 @@ import { useTestCases } from "src/utils/hooks/useTestCases";
 import { browserAPI } from "src/utils/browser/browserDetect";
 import FeedbackCard from "src/components/feedback/FeedbackCard";
 
+// The text of a run error that names its title, in the order of the check.
+const ERROR_MARKER_TO_TITLE_MAP = {
+  "Compilation Error": "Compilation Error",
+  "Time Limit": "Time Limit Exceeded",
+  "Memory Limit": "Memory Limit Exceeded",
+  "Runtime Error": "Runtime Error",
+  "Rate Limit Exceeded": "Rate Limit Exceeded",
+  "Network Error": "Network Error",
+  "No code provided": "No code provided",
+  "Internal Error": "Internal Error",
+  "Execution Timed Out": "Execution Timed Out",
+};
+
 const TestCases = () => {
   const [selectedTab, setSelectedTab] = useState<number>(0);
   const currentSlug = useCFStore((state) => state.currentSlug);
@@ -23,6 +36,20 @@ const TestCases = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
   const { requestTestCases } = useTestCases();
+  const { testCases: problemTestCases, ErrorMessage: errorMessage } = testCases;
+  const caseCount = problemTestCases.length;
+  const {
+    Input: selectedInput = "",
+    ExpectedOutput: selectedExpectedOutput = "",
+    Output: selectedOutput = "",
+    TimeAndMemory: selectedTimeAndMemory,
+  }: Partial<TestCase> = problemTestCases[selectedTab] ?? {};
+  const { Time: selectedTime, Memory: selectedMemory } = selectedTimeAndMemory ?? {};
+  const {
+    input: isInputCopied,
+    expectedOutput: isExpectedOutputCopied,
+    output: isOutputCopied,
+  } = copied;
 
   useEffect(() => {
     if (inputRef.current) {
@@ -36,67 +63,55 @@ const TestCases = () => {
   }, [currentSlug, testCases, selectedTab]);
 
   const isAllTestCasesPassed = () => {
-    if (!testCases.testCases[selectedTab]?.Output) return false;
+    if (!selectedOutput) {
+      return false;
+    }
     return (
-      testCases.testCases.length > 0 &&
-      testCases.testCases.every(
+      caseCount > 0 &&
+      problemTestCases.every(
         (testCase) => testCase.ExpectedOutput?.trim() === testCase.Output?.trim()
       )
     );
   };
 
-  const getInputBorderColor = (testCase: TestCase) => {
-    if (!testCase.Output) return "border-gray-300 dark:border-gray-700";
-    return testCase.Output.trim() === testCase.ExpectedOutput.trim()
+  /**
+   * Returns the border of a text box of one test: its output against the expected output.
+   */
+  const getInputBorderColor = ({ Output, ExpectedOutput }: Partial<TestCase>) => {
+    if (!Output) {
+      return "border-gray-300 dark:border-gray-700";
+    }
+    return Output.trim() === ExpectedOutput?.trim()
       ? "border-green-500 dark:border-green-500"
       : "border-red-500 dark:border-red-500";
   };
 
   const getStatusMessage = () => {
+    const runUsage = selectedTimeAndMemory && (
+      <div className="text-xs text-gray-500">
+        Used: {selectedTime} s, {selectedMemory} MB
+      </div>
+    );
     if (isAllTestCasesPassed()) {
       return (
         <div className="flex items-center gap-2">
           <div className="text-base font-medium text-green-500">Accepted</div>
-          {testCases.testCases[selectedTab]?.TimeAndMemory && (
-            <div className="text-xs text-gray-500">
-              Used: {testCases.testCases[selectedTab]?.TimeAndMemory?.Time}ms,{" "}
-              {testCases.testCases[selectedTab]?.TimeAndMemory?.Memory}KB
-            </div>
-          )}
+          {runUsage}
         </div>
       );
-    } else if (testCases.ErrorMessage) {
-      return (
-        <div className="text-base font-medium text-red-500">
-          {testCases.ErrorMessage.includes("Compilation Error")
-            ? "Compilation Error"
-            : testCases.ErrorMessage.includes("Time Limit")
-              ? "Time Limit Exceeded"
-              : testCases.ErrorMessage.includes("Memory Limit")
-                ? "Memory Limit Exceeded"
-                : testCases.ErrorMessage.includes("Runtime Error")
-                  ? "Runtime Error"
-                  : testCases.ErrorMessage.includes("Rate Limit Exceeded")
-                    ? "Rate Limit Exceeded"
-                    : testCases.ErrorMessage.includes("Network Error")
-                      ? "Network Error"
-                      : testCases.ErrorMessage.includes("No code provided")
-                        ? "No code provided"
-                        : testCases.ErrorMessage.includes("Internal Error")
-                          ? "Internal Error"
-                          : "Wrong Answer"}
-        </div>
-      );
-    } else if (testCases.testCases[selectedTab]?.Output) {
+    }
+    if (errorMessage) {
+      const [, errorTitle = "Wrong Answer"] =
+        Object.entries(ERROR_MARKER_TO_TITLE_MAP).find(([marker]) =>
+          errorMessage.includes(marker)
+        ) ?? [];
+      return <div className="text-base font-medium text-red-500">{errorTitle}</div>;
+    }
+    if (selectedOutput) {
       return (
         <div className="flex items-center gap-2">
           <div className="text-base font-medium text-red-500">Wrong Answer</div>
-          {testCases.testCases[selectedTab].TimeAndMemory && (
-            <div className="text-xs text-gray-500">
-              Used: {testCases.testCases[selectedTab].TimeAndMemory?.Time}ms,{" "}
-              {testCases.testCases[selectedTab].TimeAndMemory?.Memory}KB
-            </div>
-          )}
+          {runUsage}
         </div>
       );
     }
@@ -110,12 +125,9 @@ const TestCases = () => {
     const selectedStyle = selectedTab === index ? "bg-gray-300 dark:bg-zinc-800" : "bg-transparent";
 
     let borderStyle = "border-transparent";
-    if (testCases?.testCases?.[index]?.Output) {
-      borderStyle =
-        testCases.testCases[index].Output.trim() ===
-        testCases.testCases[index].ExpectedOutput.trim()
-          ? "border-green-500"
-          : "border-red-500";
+    const { Output = "", ExpectedOutput = "" } = problemTestCases[index] ?? {};
+    if (Output) {
+      borderStyle = Output.trim() === ExpectedOutput.trim() ? "border-green-500" : "border-red-500";
     }
 
     return `${baseStyle} ${selectedStyle} ${borderStyle} text-gray-700 dark:text-gray-300`;
@@ -128,48 +140,52 @@ const TestCases = () => {
   };
 
   useEffect(() => {
-    if (selectedTab >= testCases.testCases.length) {
-      setSelectedTab(Math.max(0, testCases.testCases.length - 1));
+    if (selectedTab >= caseCount) {
+      setSelectedTab(Math.max(0, caseCount - 1));
     }
-  }, [testCases.testCases.length]);
+  }, [caseCount]);
 
   const handleInputChange = (index: number, newInput: string) => {
-    if (isRunning) return;
-    const updatedTestCases = [...testCases.testCases];
+    if (isRunning) {
+      return;
+    }
+    const updatedTestCases = [...problemTestCases];
     updatedTestCases[index].Input = newInput;
     setTestCases({ testCases: updatedTestCases });
   };
 
   const handleExpectedOutputChange = (index: number, newOutput: string) => {
-    if (isRunning) return;
-    const updatedTestCases = [...testCases.testCases];
+    if (isRunning) {
+      return;
+    }
+    const updatedTestCases = [...problemTestCases];
     updatedTestCases[index].ExpectedOutput = newOutput;
     setTestCases({ testCases: updatedTestCases });
   };
 
   const addTestCase = () => {
-    if (testCases.testCases.length < MAX_TEST_CASES) {
+    if (caseCount < MAX_TEST_CASES) {
       const newTestCase: TestCase = {
         Input: "",
         ExpectedOutput: "",
-        Testcase: testCases.testCases.length + 1,
+        Testcase: caseCount + 1,
         TimeAndMemory: { Time: "", Memory: "" },
         Output: "",
       };
 
       setTestCases({
         testCases: [
-          ...testCases.testCases.map((testCase) => ({ ...testCase, Output: "" })),
+          ...problemTestCases.map((testCase) => ({ ...testCase, Output: "" })),
           newTestCase,
         ],
         ErrorMessage: "",
       });
-      setSelectedTab(testCases.testCases.length);
+      setSelectedTab(caseCount);
     }
   };
 
   const removeTestCase = (index: number) => {
-    const updatedTestCases = testCases.testCases.filter((_, i) => i !== index);
+    const updatedTestCases = problemTestCases.filter((_, caseIndex) => caseIndex !== index);
     setTestCases({ testCases: updatedTestCases });
 
     setSelectedTab((prev) => Math.max(0, prev > index ? prev - 1 : prev));
@@ -208,11 +224,9 @@ const TestCases = () => {
                 <button
                   onClick={addTestCase}
                   className={`text-gray-500 hover:text-gray-600 ${
-                    testCases.testCases.length >= MAX_TEST_CASES || isRunning
-                      ? "cursor-not-allowed opacity-50"
-                      : ""
+                    caseCount >= MAX_TEST_CASES || isRunning ? "cursor-not-allowed opacity-50" : ""
                   }`}
-                  disabled={testCases.testCases.length >= MAX_TEST_CASES || isRunning}
+                  disabled={caseCount >= MAX_TEST_CASES || isRunning}
                   title="Add test case"
                 >
                   <Plus size={20} />
@@ -225,7 +239,7 @@ const TestCases = () => {
           <FeedbackCard />
 
           <div className="flex gap-2 mb-2 pr-3 py-3 overflow-x-auto whitespace-nowrap">
-            {testCases.testCases.map((_, index) => (
+            {problemTestCases.map((_, index) => (
               <div key={index} className="relative group">
                 <button
                   onClick={() => setSelectedTab(index)}
@@ -244,7 +258,7 @@ const TestCases = () => {
             ))}
           </div>
 
-          {testCases.testCases.length > 0 && selectedTab < testCases.testCases.length && (
+          {caseCount > 0 && selectedTab < caseCount && (
             <div className="flex flex-col p-2">
               <div>
                 <div className="relative">
@@ -252,20 +266,21 @@ const TestCases = () => {
                     <h2 className="text-base font-[600] pb-1">Input</h2>
                     <textarea
                       ref={inputRef}
-                      value={testCases.testCases[selectedTab].Input}
+                      value={selectedInput}
                       onChange={(e) => handleInputChange(selectedTab, e.target.value)}
-                      className={`mono-font w-full p-2 border rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white transition-colors duration-200 ${
-                        testCases.testCases[selectedTab].Output
-                          ? getInputBorderColor(testCases.testCases[selectedTab])
-                          : "border-gray-300 dark:border-gray-700"
-                      }`}
+                      className={`mono-font w-full p-2 border rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white transition-colors duration-200 ${getInputBorderColor(
+                        {
+                          Output: selectedOutput,
+                          ExpectedOutput: selectedExpectedOutput,
+                        }
+                      )}`}
                     />
                   </label>
                   <button
-                    onClick={() => handleCopy(testCases.testCases[selectedTab].Input, "input")}
+                    onClick={() => handleCopy(selectedInput, "input")}
                     className="absolute top-8 right-2 text-gray-400 hover:text-gray-600"
                   >
-                    {copied.input ? <Check size={16} /> : <Copy size={16} />}
+                    {isInputCopied ? <Check size={16} /> : <Copy size={16} />}
                   </button>
                 </div>
 
@@ -274,48 +289,44 @@ const TestCases = () => {
                     <h2 className="text-base font-[600] pb-1">Expected Output</h2>
                     <textarea
                       ref={outputRef}
-                      value={testCases.testCases[selectedTab].ExpectedOutput}
+                      value={selectedExpectedOutput}
                       onChange={(e) => handleExpectedOutputChange(selectedTab, e.target.value)}
-                      className={`mono-font w-full p-2 border rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white transition-colors duration-200 ${
-                        testCases.testCases[selectedTab].Output
-                          ? getInputBorderColor(testCases.testCases[selectedTab])
-                          : "border-gray-300 dark:border-gray-700"
-                      }`}
+                      className={`mono-font w-full p-2 border rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white transition-colors duration-200 ${getInputBorderColor(
+                        {
+                          Output: selectedOutput,
+                          ExpectedOutput: selectedExpectedOutput,
+                        }
+                      )}`}
                     />
                   </label>
                   <button
-                    onClick={() =>
-                      handleCopy(testCases.testCases[selectedTab].ExpectedOutput, "expectedOutput")
-                    }
+                    onClick={() => handleCopy(selectedExpectedOutput, "expectedOutput")}
                     className="absolute top-8 right-2 text-gray-400 hover:text-gray-600"
                   >
-                    {copied.expectedOutput ? <Check size={16} /> : <Copy size={16} />}
+                    {isExpectedOutputCopied ? <Check size={16} /> : <Copy size={16} />}
                   </button>
                 </div>
               </div>
 
-              {testCases.testCases.length > 0 && testCases.testCases[selectedTab]?.Output && (
+              {selectedOutput && (
                 <div className="mt-4">
                   <h2 className="text-base font-[600] pb-1 text-zinc-500">Output</h2>
                   <div className="relative">
                     <div
                       className={`p-2 rounded-md whitespace-pre-wrap ${
-                        testCases.testCases[selectedTab]?.Output.trim() ===
-                        testCases.testCases[selectedTab].ExpectedOutput.trim()
+                        selectedOutput.trim() === selectedExpectedOutput.trim()
                           ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
                           : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300"
                       }`}
                     >
-                      {testCases.testCases[selectedTab]?.Output}
+                      {selectedOutput}
                     </div>
 
                     <button
-                      onClick={() =>
-                        handleCopy(testCases.testCases[selectedTab]?.Output || "", "output")
-                      }
+                      onClick={() => handleCopy(selectedOutput, "output")}
                       className="absolute top-2 right-2 text-gray-400 hover:text-gray-600"
                     >
-                      {copied.output ? <Check size={16} /> : <Copy size={16} />}
+                      {isOutputCopied ? <Check size={16} /> : <Copy size={16} />}
                     </button>
                   </div>
                 </div>

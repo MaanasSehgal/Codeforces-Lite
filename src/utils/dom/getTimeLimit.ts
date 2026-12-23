@@ -11,14 +11,21 @@ export const getTimeLimit = async (tabId?: number) => {
   const targetTabId = tabId ?? (await getActiveTab())?.id;
   const [result] = await browserAPI.scripting.executeScript({
     target: { tabId: targetTabId! },
+    // Only this function reaches the page: destructuring here would call a Babel helper outside it.
     func: () => {
       const timeLimitElement = document.querySelector(".time-limit");
       if (!timeLimitElement) {
         return 0;
       }
       const timeText = timeLimitElement.textContent || "";
-      const matches = timeText.match(/(\d+\.?\d*)/);
-      return matches ? parseFloat(matches[0]) : 0;
+      const matches = timeText.match(/(\d+\.?\d*)\s*(\S*)/);
+      if (!matches) {
+        return 0;
+      }
+
+      // The page is in English or in Russian.
+      const limit = parseFloat(matches[1]);
+      return /^(ms|milli|мс|милли)/i.test(matches[2]) ? limit / 1000 : limit;
     },
   });
 

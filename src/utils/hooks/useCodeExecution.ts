@@ -1,16 +1,17 @@
 import { toast } from "sonner";
 import { useCFStore } from "src/zustand/useCFStore";
-import { adjustCodeForJudge0 } from "src/utils/codeAdjustments";
 import { decodeBase64Utf8, encodeBase64Utf8 } from "src/utils/base64";
 import {
   editorNotLoadedMessage,
-  EXECUTE_CODE_LIMIT,
   isProduction,
   runProblemChangedMessage,
+  UNKNOWN_PAGE_READER_VALUE,
 } from "src/data/constants";
 import RunSubmitAnalyticsService, {
   USAGE_EVENT_KINDS,
+  type UsageOutboxRecordInput,
 } from "src/utils/services/run-submit-analytics-service";
+import BackendRunService, { type BackendRunFailure } from "src/utils/services/backend-run-service";
 import { getProblemName } from "src/utils/dom/getProblemName";
 import { getUserId } from "src/utils/dom/getUserId";
 import { getTimeLimit } from "src/utils/dom/getTimeLimit";
@@ -20,80 +21,17 @@ import { getSlug } from "src/utils/helper";
 import ProblemStorageService from "src/utils/services/problem-storage-service";
 import type { TestCaseArray } from "src/types/types";
 import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
-import {
-  describeRejectedRunnerRequest,
-  isRunnerDownAnswer,
-  RUNNER_DOWN_MESSAGE,
-} from "src/utils/runnerOutage";
-import RunnerOutageService from "src/utils/services/runner-outage-service";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
- * Base URL of the Judge0 host that serves the extra languages (C++, Java, Python and PyPy).
- */
-const JUDGE0_EXTRA_CE_URL = "https://extra-ce.judge0.com/";
-
-/**
- * Base URL of the Judge0 host that serves the languages the extra-ce host does not list.
- */
-const JUDGE0_CE_URL = "https://ce.judge0.com/";
-
-/**
- * Languages whose Judge0 ids exist only on the CE host.
- */
-const CE_HOST_LANGUAGES = new Set(["javascript", "kotlin", "go", "rust", "ruby"]);
-
-const languageMap: { [key: string]: number } = {
-  java: 4,
-  javascript: 63,
-  cpp: 2,
-  python: 25,
-  pypy: 28,
-  kotlin: 78,
-  go: 106,
-  rust: 73,
-  ruby: 72,
-};
-
-/**
- * Extra polls after the first result read, while Judge0 still reports a queued or running status.
- */
-const MAX_RESULT_POLL_RETRIES = 2;
-
-/**
- * Wait in milliseconds before each extra poll.
- */
-const RESULT_POLL_RETRY_DELAY_MS = 3000;
-
-/**
- * Output shown when Judge0 still has the code queued or running after the last poll.
+ * Output shown when the code runner still has the code queued or running.
  */
 const STILL_QUEUED_OUTPUT = "The code runner is busy and did not finish in time. Please run again.";
 
 /**
- * Compiler options per language. C++ builds with GNU C++17 and the ONLINE_JUDGE macro.
+ * Output shown when the text of a result is not valid base64.
  */
-const compilerOptionsMap: { [key: string]: string } = {
-  cpp: "-std=gnu++17 -D ONLINE_JUDGE",
-};
-
-export const executionState = {
-  abortController: null as AbortController | null,
-  isExecuting: false,
-  reset() {
-    if (this.abortController) {
-      this.abortController.abort();
-      this.abortController = null;
-    }
-    this.isExecuting = false;
-  },
-  startNew() {
-    this.reset();
-    this.abortController = new AbortController();
-    this.isExecuting = true;
-    return this.abortController;
-  },
-};
+const UNREADABLE_OUTPUT = "The result of this test could not be read. Please run again.";
 
 /**
  * Returns the first non-empty error message of a run. A later case never replaces the
@@ -104,31 +42,11 @@ export const mergeErrorMessage = (
   nextMessage: string | null
 ) => currentMessage || nextMessage;
 
-/**
- * A Judge0 answer that is not a result: the code runner is down, or it rejects the request.
- * `outputLine` is the text each test case shows for a rejection.
- */
-class RunnerAnswerError extends Error {
-  isRunnerDown: boolean;
-  outputLine: string;
-
-  constructor(isRunnerDown: boolean, outputLine: string) {
-    super(outputLine);
-    this.isRunnerDown = isRunnerDown;
-    this.outputLine = outputLine;
-  }
-}
-
 export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
   const language = useCFStore((state: any) => state.language);
   const setRunningSlug = useCFStore((state: any) => state.setRunningSlug);
   const setTestCases = useCFStore((state: any) => state.setTestCases);
   const setIsFeedbackCardVisible = useCFStore((state: any) => state.setIsFeedbackCardVisible);
-  const setRunnerDownUntilMs = useCFStore((state: any) => state.setRunnerDownUntilMs);
-
-  const resetStates = () => {
-    setRunningSlug(null);
-  };
 
   /**
    * Hands the test cases of a finished run to the problem the run started on. The result goes
@@ -146,266 +64,66 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   };
 
   /**
-   * Writes a Judge0 answer error into the test cases of the run. A down answer also counts
-   * toward the outage that pauses Run.
+   * Writes why no code runner ran the code into every test case of the run.
    */
-  const setRunnerAnswerError = (
-    { isRunnerDown, outputLine }: RunnerAnswerError,
+  const writeRunFailure = (
+    { verdict, message }: BackendRunFailure,
     runTestCases: TestCaseArray
   ) => {
-    // Show one clean line on every test case.
-    runTestCases.ErrorMessage = "Internal Error";
+    runTestCases.ErrorMessage = verdict;
     runTestCases.testCases.forEach((testCase: any) => {
-      testCase.Output = outputLine;
-      testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-    });
-
-    // Count the down answer, and pause Run when the outage repeats.
-    if (isRunnerDown) {
-      setRunnerDownUntilMs(RunnerOutageService.saveRunnerFailure());
-    }
-  };
-
-  /**
-   * Writes the failure of a run into the test cases of that run: a rate limit, a network
-   * error or an internal error.
-   */
-  const setCatchError = (error: any, runTestCases: TestCaseArray) => {
-    if (error?.name === "AbortError") {
-      resetStates();
-      return;
-    }
-
-    if (error?.message?.includes("Insufficie")) {
-      reportApiLimitReached();
-      runTestCases.ErrorMessage = "Rate Limit Exceeded";
-      runTestCases.testCases.forEach((testCase: any) => {
-        testCase.Output = "Rate Limit Exceeded";
-        testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-      });
-      return;
-    }
-
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      runTestCases.ErrorMessage = "Network Error";
-      runTestCases.testCases.forEach((testCase: any) => {
-        testCase.Output = "Network error: Please check your internet connection.";
-        testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-      });
-      return;
-    }
-
-    if (error instanceof TypeError && /failed to fetch/i.test(String(error.message))) {
-      runTestCases.ErrorMessage = "Network Error";
-      runTestCases.testCases.forEach((testCase: any) => {
-        testCase.Output = "Network error: Please check your internet connection.";
-        testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-      });
-      return;
-    }
-
-    if (error?.isAxiosError && !error?.response) {
-      runTestCases.ErrorMessage = "Network Error";
-      runTestCases.testCases.forEach((testCase: any) => {
-        testCase.Output = "Network error: Please check your internet connection.";
-        testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-      });
-      return;
-    }
-
-    const networkErrCodes = [
-      "ENOTFOUND",
-      "ECONNREFUSED",
-      "ECONNABORTED",
-      "ETIMEDOUT",
-      "EHOSTUNREACH",
-      "EAI_AGAIN",
-    ];
-    if (error?.code && networkErrCodes.includes(String(error.code))) {
-      runTestCases.ErrorMessage = "Network Error";
-      runTestCases.testCases.forEach((testCase: any) => {
-        testCase.Output = "Network error: Please check your internet connection.";
-        testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-      });
-      return;
-    }
-
-    if (error instanceof RunnerAnswerError) {
-      setRunnerAnswerError(error, runTestCases);
-      return;
-    }
-
-    // An answer that is not JSON comes from the gateway in front of a down Judge0.
-    if (error instanceof SyntaxError) {
-      setRunnerAnswerError(new RunnerAnswerError(true, RUNNER_DOWN_MESSAGE), runTestCases);
-      return;
-    }
-
-    runTestCases.ErrorMessage = "Internal Error";
-    runTestCases.testCases.forEach((testCase: any) => {
-      testCase.Output = "Something went wrong. Please try again later or contact support.";
+      testCase.Output = message;
       testCase.TimeAndMemory = { Time: "0", Memory: "0" };
     });
   };
 
-  const createSubmissionPayload = (code: string, input: string, timeLimit: number) => ({
-    language_id: languageMap[language],
-    source_code: encodeBase64Utf8(adjustCodeForJudge0({ code, language })),
-    stdin: encodeBase64Utf8(input),
-    cpu_time_limit: timeLimit,
-    compiler_options: compilerOptionsMap[language] || null,
-  });
-
   /**
-   * Waits `waitMs`, then fetches the Judge0 results of `tokens`. A batch returns every
-   * submission in one response.
+   * Runs the code on the Codeforces Lite backend and writes every verdict into the test cases of
+   * the run. When no host runs the code, each test case shows why.
+   *
+   * @param {UsageOutboxRecordInput} runInput - The run of this press, with its `eventId`.
+   * @param {number} timeLimit - Seconds, or 0 when the page shows none.
+   * @param {TestCaseArray} runTestCases
    */
-  const processResults = async (tokens: string[], isBatch: boolean, waitMs: number) => {
-    const endpoint = isBatch
-      ? `submissions/batch?base64_encoded=true&tokens=${tokens.join(",")}`
-      : `submissions/${tokens[0]}?base64_encoded=true&fields=stdout,stderr,status,compile_output,status_id,time,memory`;
-
-    const controller = executionState.startNew();
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(resolve, waitMs);
-      controller.signal.addEventListener("abort", () => {
-        clearTimeout(timeout);
-        reject(new DOMException("Aborted", "AbortError"));
-      });
-    });
-
-    const resultsResponse = await makeJudge0Request(endpoint, { method: "GET" });
-    if (!resultsResponse.ok) {
-      throw await readRunnerAnswerError(resultsResponse);
-    }
-    return resultsResponse.json();
-  };
-
-  const makeJudge0Request = async (endpoint: string, options: any) => {
-    const controller = executionState.startNew();
-    const judge0Url = CE_HOST_LANGUAGES.has(language) ? JUDGE0_CE_URL : JUDGE0_EXTRA_CE_URL;
-    return fetch(`${judge0Url}${endpoint}`, {
-      ...options,
-      headers: {
-        ...options.headers,
-      },
-      signal: controller.signal,
-    });
-  };
-
-  /**
-   * Runs the code on Judge0 and writes the outputs to the test cases of the run. Returns true when
-   * Judge0 gave a status for every test case, including a compile or runtime error. Returns false
-   * for a rate limit, a rejected request, a network error or an abort.
-   */
-  const executeCodeJudge0 = async (
-    code: string,
+  const executeCode = async (
+    runInput: UsageOutboxRecordInput & { eventId: string },
     timeLimit: number,
     runTestCases: TestCaseArray
-  ): Promise<boolean> => {
-    const { testCases: problemTestCases } = runTestCases;
-    const submissions = problemTestCases.map((testCase: any) =>
-      createSubmissionPayload(code, testCase.Input, timeLimit)
-    );
-    const isBatch = submissions.length > 1;
-    try {
-      const submitResponse = await makeJudge0Request(
-        `submissions${isBatch ? "/batch" : ""}?base64_encoded=true`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(isBatch ? { submissions } : submissions[0]),
-        }
-      );
+  ) => {
+    // Run the program on every sample test.
+    const { code } = runInput;
+    const { testCases: sampleCases } = runTestCases;
+    const backendRun = await BackendRunService.runSampleTests({
+      ...RunSubmitAnalyticsService.buildRunDetails(runInput),
+      source: encodeBase64Utf8(code),
+      timeLimit,
+      cases: sampleCases.map(({ Input, ExpectedOutput }) => ({
+        stdin: encodeBase64Utf8(Input),
+        expected: encodeBase64Utf8(ExpectedOutput),
+      })),
+    });
 
-      if (submitResponse.status === 429) {
-        reportApiLimitReached();
-        runTestCases.ErrorMessage = "Rate Limit Exceeded";
-        problemTestCases.forEach((testCase: any) => {
-          testCase.Output = "Rate Limit Exceeded";
-          testCase.TimeAndMemory = { Time: "0", Memory: "0" };
-        });
-        return false;
-      }
-
-      if (!submitResponse.ok) {
-        setRunnerAnswerError(await readRunnerAnswerError(submitResponse), runTestCases);
-        return false;
-      }
-
-      const response = await submitResponse.json();
-
-      if (!response || (!isBatch && !response) || (isBatch && !Array.isArray(response))) {
-        const errorDetail = response?.error || "Unknown error";
-        runTestCases.ErrorMessage = `Compilation Error`;
-        problemTestCases.forEach((testCase: any) => {
-          testCase.Output = errorDetail;
-        });
-        return false;
-      }
-
-      const tokens = isBatch
-        ? response.map((submission: any) => submission.token)
-        : [response.token];
-      const firstPollWaitMs =
-        (language === "kotlin" ? 6000 : EXECUTE_CODE_LIMIT) * problemTestCases.length;
-      const firstPollResults = await processResults(tokens, isBatch, firstPollWaitMs);
-
-      if (isBatch && !firstPollResults?.submissions) {
-        runTestCases.ErrorMessage = `Compilation Error`;
-        const errorDetail = decodeBase64Utf8(firstPollResults?.error) || "Compilation Error";
-        problemTestCases.forEach((testCase: any) => {
-          testCase.Output = errorDetail;
-        });
-        return false;
-      }
-
-      const outputResults: string[] = [];
-      const timeMemoryResults: { Time: string; Memory: string }[] = [];
-
-      let finalResults = firstPollResults;
-      for (
-        let retry = 0;
-        retry < MAX_RESULT_POLL_RETRIES && hasUnfinishedResult(finalResults, isBatch);
-        retry++
-      ) {
-        finalResults = await processResults(tokens, isBatch, RESULT_POLL_RETRY_DELAY_MS);
-      }
-
-      const resultList = isBatch ? finalResults.submissions : [finalResults];
-      for (const judgeResult of resultList) {
-        timeMemoryResults.push(getTimeAndMemory(judgeResult));
-        outputResults.push(handleExecutionStatus(judgeResult, runTestCases));
-      }
-
-      problemTestCases.forEach((testCase: any, index: number) => {
-        testCase.Output = outputResults[index];
-        testCase.TimeAndMemory = timeMemoryResults[index];
-      });
-      return true;
-    } catch (error: any) {
-      setCatchError(error, runTestCases);
-      return false;
+    // Show why the code did not run.
+    if (!backendRun.isRun) {
+      writeRunFailure(backendRun, runTestCases);
+      return backendRun;
     }
-  };
 
-  /**
-   * Runs the code on Judge0 and writes every verdict into the test cases of the run.
-   * A failure becomes the error message of the run.
-   */
-  const executeCode = async (code: string, timeLimit: number, runTestCases: TestCaseArray) => {
-    try {
-      // A verdict from Judge0 ends any outage.
-      const hasVerdict = await executeCodeJudge0(code, timeLimit, runTestCases);
-      if (hasVerdict) {
-        RunnerOutageService.clearRunnerFailures();
-        setRunnerDownUntilMs(null);
+    // Show one result per test case, in the same order.
+    const { results } = backendRun;
+    sampleCases.forEach((testCase: any, index: number) => {
+      const runResult = results[index];
+      testCase.TimeAndMemory = getTimeAndMemory(runResult);
+
+      // A result that cannot be decoded fails its own case only.
+      try {
+        testCase.Output = handleExecutionStatus(runResult, runTestCases);
+      } catch {
+        testCase.Output = UNREADABLE_OUTPUT;
+        runTestCases.ErrorMessage ||= "Internal Error";
       }
-      return hasVerdict;
-    } catch (error: any) {
-      setCatchError(error, runTestCases);
-      return false;
-    }
+    });
+    return backendRun;
   };
 
   /**
@@ -420,24 +138,16 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
 
     // Take the run lock before the first await, so a second press cannot start a second run.
-    const {
-      currentSlug: runSlug,
-      runningSlug,
-      testCases: shownTestCases,
-      runnerDownUntilMs,
-    } = useCFStore.getState();
+    const { currentSlug: runSlug, runningSlug, testCases: shownTestCases } = useCFStore.getState();
     if (runningSlug !== null) {
-      return;
-    }
-
-    // A paused Run, also from the keyboard shortcut, tells the user Judge0 is down.
-    if (runnerDownUntilMs !== null && runnerDownUntilMs > Date.now()) {
-      toast.error(RUNNER_DOWN_MESSAGE);
       return;
     }
     setRunningSlug(runSlug);
 
     try {
+      // One id per press, so the backend counts this run once however many reports reach it.
+      const eventId = RunSubmitAnalyticsService.createEventId();
+
       // Copy the code and the cases now, because a tab switch during an await replaces both.
       const code = editor.getValue();
       const runTestCases: TestCaseArray = structuredClone(shownTestCases);
@@ -464,7 +174,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       const [problemName, userId, timeLimit, problemUrl] = pageDetails;
 
       // Only a logged-in user can run code.
-      if (userId.includes("Unknown")) {
+      if (userId === UNKNOWN_PAGE_READER_VALUE) {
         toast.error("Please login to Codeforces to run code");
         return;
       }
@@ -478,7 +188,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       });
       publishRunResult(runSlug, runTestCases);
 
-      // An empty editor ends the run with a message and no Judge0 call.
+      // An empty editor ends the run with a message and no runner call.
       if (!code) {
         runTestCases.ErrorMessage = "No code provided";
         problemTestCases.forEach((testCase: any) => {
@@ -489,24 +199,22 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         return;
       }
 
-      // Record the run before Judge0 gets the code, so a closed panel still counts it.
+      // Record the run before the code leaves the panel, so a closed panel still counts it.
+      const runInput = { eventId, handle: userId, language, problemUrl, problemName, code };
       const runRecord = isProduction
-        ? await RunSubmitAnalyticsService.startUsageRecord(USAGE_EVENT_KINDS.JUDGE0_CODE_RUN, {
-            handle: userId,
-            language,
-            problemUrl,
-            problemName,
-            code,
-          })
+        ? await RunSubmitAnalyticsService.startUsageRecord(USAGE_EVENT_KINDS.CODE_RUN, runInput)
         : null;
 
-      // Run on Judge0, then hand the result to the problem the run started on.
-      const hasJudge0Verdict = await executeCode(code, timeLimit, runTestCases);
+      // Run the code, then hand the result to the problem the run started on.
+      const backendRun = await executeCode(runInput, timeLimit, runTestCases);
       publishRunResult(runSlug, runTestCases);
 
-      // Send the verdict without a wait: the usage API never delays the run.
-      const runStatus = RunSubmitAnalyticsService.resolveRunStatus(runTestCases);
-      if (runRecord) {
+      // Report a run that the backend did not count, without a wait: it never delays the run.
+      const { isRun: hasRunnerVerdict, verdict } = backendRun;
+      const runStatus = verdict || RunSubmitAnalyticsService.resolveRunStatus(runTestCases);
+      if (runRecord && hasRunnerVerdict && backendRun.isRecorded) {
+        void RunSubmitAnalyticsService.discardUsageRecord(runRecord);
+      } else if (runRecord) {
         void RunSubmitAnalyticsService.finishUsageRecord(runRecord, runStatus);
       }
 
@@ -515,7 +223,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         void FeedbackPromptService.trackFeedbackRun({
           handle: userId,
           status: runStatus,
-          hasJudge0Verdict,
+          hasRunnerVerdict,
         }).then((isCardDue) => {
           if (isCardDue) {
             setIsFeedbackCardVisible(true);
@@ -533,53 +241,54 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
 };
 
 /**
- * Builds the output line for a Judge0 runtime error that ends in a signal or an unknown
+ * Builds the output line for a runtime error that ends in a signal or an unknown
  * cause. Includes the program's stderr when it wrote any.
  */
-const describeRuntimeError = (judgeResult: any, cause: string) => {
-  const stderr = decodeBase64Utf8(judgeResult.stderr).trim();
+const describeRuntimeError = (runResult: any, cause: string) => {
+  const stderr = decodeBase64Utf8(runResult.stderr).trim();
   return stderr ? `Runtime Error (${cause}): ${stderr}` : `Runtime Error (${cause})`;
 };
 
 /**
- * Maps a Judge0 judgeResult to its output text and records its error message on the test case set.
- * The status ids follow the Judge0 status list (GET /statuses).
+ * Maps the result of one sample test to its output text and records its error message on the
+ * test case set. Status ids: 1 and 2 queued or running, 3 accepted, 4 wrong answer, 5 time limit,
+ * 6 compile error, 7 to 12 and 14 runtime error, 13 internal error.
  */
-const handleExecutionStatus = (judgeResult: any, testCaseSet: any) => {
+const handleExecutionStatus = (runResult: any, testCaseSet: any) => {
   const statusHandlers: any = {
     1: { message: "Execution Timed Out", getOutput: () => STILL_QUEUED_OUTPUT },
     2: { message: "Execution Timed Out", getOutput: () => STILL_QUEUED_OUTPUT },
     3: {
       message: null,
       getOutput: () =>
-        decodeBase64Utf8(judgeResult.stdout) ||
+        decodeBase64Utf8(runResult.stdout) ||
         "No output, please check your code and print something",
     },
     4: {
       message: "Wrong Answer",
       getOutput: () =>
-        decodeBase64Utf8(judgeResult.stdout) ||
+        decodeBase64Utf8(runResult.stdout) ||
         "No output, please check your code and print something",
     },
     5: { message: "Time Limit Exceeded", getOutput: () => "Time Limit Exceeded" },
     6: {
       message: "Compilation Error",
       getOutput: () =>
-        `Compilation Error: ${decodeBase64Utf8(judgeResult.compile_output).trim() || "Compilation Error"}`,
+        `Compilation Error: ${decodeBase64Utf8(runResult.compile_output).trim() || "Compilation Error"}`,
     },
-    7: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGSEGV") },
-    8: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGXFSZ") },
-    9: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "SIGFPE") },
+    7: { message: "Runtime Error", getOutput: () => describeRuntimeError(runResult, "SIGSEGV") },
+    8: { message: "Runtime Error", getOutput: () => describeRuntimeError(runResult, "SIGXFSZ") },
+    9: { message: "Runtime Error", getOutput: () => describeRuntimeError(runResult, "SIGFPE") },
     10: {
       message: "Runtime Error",
       getOutput: () =>
-        `Runtime Error: ${decodeBase64Utf8(judgeResult.stderr).trim() || "Runtime Error"}`,
+        `Runtime Error: ${decodeBase64Utf8(runResult.stderr).trim() || "Runtime Error"}`,
     },
     11: {
       message: "Runtime Error",
-      getOutput: () => decodeBase64Utf8(judgeResult.stderr).trim() || "Runtime Error",
+      getOutput: () => decodeBase64Utf8(runResult.stderr).trim() || "Runtime Error",
     },
-    12: { message: "Runtime Error", getOutput: () => describeRuntimeError(judgeResult, "Other") },
+    12: { message: "Runtime Error", getOutput: () => describeRuntimeError(runResult, "Other") },
     13: {
       message: "Internal Error",
       getOutput: () => "The code runner reported an internal error. Please try again later.",
@@ -590,20 +299,20 @@ const handleExecutionStatus = (judgeResult: any, testCaseSet: any) => {
     },
   };
 
-  const handler = statusHandlers[judgeResult?.status_id ?? judgeResult?.status?.id] || {
+  const handler = statusHandlers[runResult?.status_id ?? runResult?.status?.id] || {
     message: "Runtime Error",
-    getOutput: () => decodeBase64Utf8(judgeResult.stderr).trim() || "Something went wrong",
+    getOutput: () => decodeBase64Utf8(runResult.stderr).trim() || "Something went wrong",
   };
   testCaseSet.ErrorMessage = mergeErrorMessage(testCaseSet.ErrorMessage, handler.message);
   return handler.getOutput();
 };
 
 /**
- * Returns the run time in seconds and the memory in MB of an accepted Judge0 result.
+ * Returns the run time in seconds and the memory in MB of an accepted result.
  * Both are "0" for any other status.
  */
-const getTimeAndMemory = (judgeResult: any) => {
-  const { status_id: statusId, time, memory } = judgeResult;
+const getTimeAndMemory = (runResult: any) => {
+  const { status_id: statusId, time, memory } = runResult;
   if (statusId === 3) {
     return {
       Time: time || "0",
@@ -611,39 +320,4 @@ const getTimeAndMemory = (judgeResult: any) => {
     };
   }
   return { Time: "0", Memory: "0" };
-};
-
-/**
- * Returns true while any Judge0 result is still queued or processing (status ids 1 and 2).
- * A result without a status counts as finished.
- */
-const hasUnfinishedResult = (judgeResults: any, isBatch: boolean) => {
-  const resultList = isBatch ? (judgeResults?.submissions ?? []) : [judgeResults];
-  return resultList.some(
-    (judgeResult: any) => (judgeResult?.status_id ?? judgeResult?.status?.id ?? 3) <= 2
-  );
-};
-
-/**
- * Tells the user that the daily run limit is reached. A toast, not a popup: the user does
- * not need to dismiss it before they continue.
- */
-const reportApiLimitReached = () => {
-  toast.error(
-    "Daily code execution limit reached. This resets tomorrow; custom API keys or paid plans aren't supported yet.",
-    { duration: 8000 }
-  );
-};
-
-/**
- * Reads a Judge0 answer that is not OK into a `RunnerAnswerError`.
- */
-const readRunnerAnswerError = async (response: Response) => {
-  const { status } = response;
-  const responseText = await response.text().catch(() => "");
-  const isRunnerDown = isRunnerDownAnswer(status, responseText);
-  return new RunnerAnswerError(
-    isRunnerDown,
-    isRunnerDown ? RUNNER_DOWN_MESSAGE : describeRejectedRunnerRequest(status, responseText)
-  );
 };

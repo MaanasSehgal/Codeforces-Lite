@@ -1,5 +1,9 @@
 import { toast } from "sonner";
-import { editorNotLoadedMessage, isProduction } from "src/data/constants";
+import {
+  editorNotLoadedMessage,
+  isProduction,
+  UNKNOWN_PAGE_READER_VALUE,
+} from "src/data/constants";
 import { getProblemName } from "src/utils/dom/getProblemName";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
 import { getUserId } from "src/utils/dom/getUserId";
@@ -47,7 +51,7 @@ class CodeforcesSubmitService {
     problemUrl;
     const userId = await getUserId();
 
-    if (userId.includes("Unknown")) {
+    if (userId === UNKNOWN_PAGE_READER_VALUE) {
       toast.error("Please login to Codeforces to submit code");
       return;
     }

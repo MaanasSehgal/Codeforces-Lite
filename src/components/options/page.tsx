@@ -9,7 +9,6 @@ import { useCFStore } from "src/zustand/useCFStore";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
 import { Save } from "lucide-react";
-// import ApiSettings from "src/components/global/ApiSettings";
 
 const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) => {
   const monacoInstanceRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -43,12 +42,12 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
     } else {
       document.documentElement.classList.remove("dark");
     }
-    browserAPI.storage.local.set({ theme: theme });
+    browserAPI.storage.local.set({ theme });
     localStorage.setItem("theme", theme);
   }, [theme]);
 
   useEffect(() => {
-    browserAPI.storage.local.set({ changeUI: changeUI });
+    browserAPI.storage.local.set({ changeUI });
     localStorage.setItem("changeUI", changeUI);
   }, [changeUI]);
 
@@ -64,7 +63,6 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
             changeUI={changeUI}
             setChangeUI={setChangeUI}
           />
-          {/* <ApiSettings /> */}
           <div className="mx-auto w-full max-w-3xl flex flex-col items-center gap-2 border-t-2 border-zinc-800">
             <div className="self-center text-base text-zinc-700 font-semibold dark:text-zinc-200 flex justify-between w-full py-3">
               <div className="flex flex-col gap-1">

@@ -2,6 +2,7 @@ import { useCFStore } from "src/zustand/useCFStore";
 import { getSavedTestCases } from "src/utils/storage/codeStorage";
 import { TestCaseArray } from "src/types/types";
 import { browserAPI } from "src/utils/browser/browserDetect";
+import { getActiveTab } from "src/utils/browser/getActiveTab";
 import { getSlug } from "src/utils/helper";
 
 export const useTestCases = () => {
@@ -10,16 +11,19 @@ export const useTestCases = () => {
 
   /**
    * Asks the page for the samples of the open problem. Only that problem takes the answer,
-   * and only while no other problem was loaded since the request.
+   * and only while no other problem was loaded since the request. The request names the window of
+   * this panel, because the service worker would read the window that has focus.
    */
-  const requestTestCases = () => {
+  const requestTestCases = async () => {
     setAwaitedSamplesSlug(useCFStore.getState().currentSlug);
     try {
-      browserAPI.runtime.sendMessage({ requestTestCases: true }).catch((error) => {
-        console.error("Error requesting test cases:", error);
+      const activeTab = await getActiveTab();
+      await browserAPI.runtime.sendMessage({
+        requestTestCases: true,
+        windowId: activeTab?.windowId,
       });
     } catch (error) {
-      console.error("Error sending message:", error);
+      console.error("Error requesting test cases:", error);
     }
   };
 
@@ -29,7 +33,7 @@ export const useTestCases = () => {
    */
   const requestSamplesOfNewProblem = () => {
     setTestCases({ ErrorMessage: "", testCases: [] });
-    requestTestCases();
+    void requestTestCases();
   };
 
   const loadTestCases = ({ slug }: { slug: string }) => {
