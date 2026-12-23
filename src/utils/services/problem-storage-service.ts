@@ -36,6 +36,16 @@ class ProblemStorageService {
   }
 
   /**
+   * Returns true when another window saved newer code for the open problem and this panel holds no
+   * edit that the newer code would replace.
+   */
+  hasNewerSavedCode(slug: string, editor: monaco.editor.IStandaloneCodeEditor | null) {
+    const code = editor?.getValue();
+    const savedCode = getSavedCode(slug)?.code;
+    return code === this.#lastSyncedCode && !!savedCode && savedCode !== code;
+  }
+
+  /**
    * Reads the editor and persists it against `slug`. Synchronous on purpose: the save
    * paths run from tab events and from page teardown, and an `await` in either creates
    * a window where a second event interleaves and writes one problem's code under

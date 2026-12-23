@@ -75,7 +75,8 @@ export const useTabEvents = () => {
 
       // Refocusing the window fires these events with the problem unchanged.
       // Reloading in that case would overwrite whatever the user has typed since
-      // the last save with the older stored copy.
+      // the last save with the older stored copy. Code that another window saved later is the
+      // exception: an edit of the old copy here would replace it.
       if (newSlug !== previousSlug) {
         if (newSlug) {
           // Falls back to the template when there is no saved entry, and also when the
@@ -88,6 +89,10 @@ export const useTabEvents = () => {
         } else {
           loadCodeWithCursor(editor, accessRestrictionMessage);
         }
+      } else if (newSlug && ProblemStorageService.hasNewerSavedCode(newSlug, editor)) {
+        const { code = "", cursorOffset } = getSavedCode(newSlug) ?? {};
+        loadCodeWithCursor(editor, code, cursorOffset);
+        ProblemStorageService.rememberLoadedCode(editor);
       }
 
       sendResponse({ status: "success", message: "Tab event handled successfully" });

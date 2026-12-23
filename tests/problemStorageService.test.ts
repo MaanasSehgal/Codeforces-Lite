@@ -120,3 +120,28 @@ describe("saveCodeForSlug for a problem without saved code", () => {
     assert.equal(getSavedCode(SLUG)?.code, "template");
   });
 });
+
+describe("hasNewerSavedCode with the same problem open in two windows", () => {
+  test("should be true for code of the other window while this panel has no edit", () => {
+    loadIntoPanel("old code");
+    saveInOtherWindow("newer code");
+
+    assert.equal(ProblemStorageService.hasNewerSavedCode(SLUG, editor), true);
+  });
+
+  test("should be false while this panel holds an edit", () => {
+    loadIntoPanel("old code");
+    saveInOtherWindow("newer code");
+    editorCode = "old code with an edit";
+
+    assert.equal(ProblemStorageService.hasNewerSavedCode(SLUG, editor), false);
+  });
+
+  test("should be false when the saved code is the shown code or is missing", () => {
+    loadIntoPanel("template");
+    assert.equal(ProblemStorageService.hasNewerSavedCode(SLUG, editor), false);
+
+    saveInOtherWindow("template");
+    assert.equal(ProblemStorageService.hasNewerSavedCode(SLUG, editor), false);
+  });
+});

@@ -7,6 +7,7 @@
 import { USAGE_API_URL } from "src/data/constants";
 import type { TestCaseArray } from "src/types/types";
 import { browserAPI } from "src/utils/browser/browserDetect";
+import { isOutputMatching } from "src/utils/outputMatch";
 import { safeRun } from "src/utils/safeRun";
 import { isString } from "src/utils/typeChecks";
 
@@ -150,7 +151,7 @@ class RunSubmitAnalyticsService {
     }
     const isEveryCasePassed =
       testCases.length > 0 &&
-      testCases.every(({ ExpectedOutput, Output }) => ExpectedOutput?.trim() === Output?.trim());
+      testCases.every(({ ExpectedOutput, Output }) => isOutputMatching(Output, ExpectedOutput));
     return isEveryCasePassed ? USAGE_EVENT_STATUSES.ACCEPTED : USAGE_EVENT_STATUSES.WRONG_ANSWER;
   }
 

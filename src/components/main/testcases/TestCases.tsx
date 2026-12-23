@@ -5,6 +5,7 @@ import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { CircleX, Plus, Copy, Check, RotateCcw, Terminal, LoaderCircle } from "lucide-react";
 import TestCaseNotAccess from "./TestCaseNotAccess";
 import { useTestCases } from "src/utils/hooks/useTestCases";
+import { isOutputMatching } from "src/utils/outputMatch";
 import { browserAPI } from "src/utils/browser/browserDetect";
 import FeedbackCard from "src/components/feedback/FeedbackCard";
 
@@ -68,8 +69,8 @@ const TestCases = () => {
     }
     return (
       caseCount > 0 &&
-      problemTestCases.every(
-        (testCase) => testCase.ExpectedOutput?.trim() === testCase.Output?.trim()
+      problemTestCases.every(({ Output, ExpectedOutput }) =>
+        isOutputMatching(Output, ExpectedOutput)
       )
     );
   };
@@ -81,7 +82,7 @@ const TestCases = () => {
     if (!Output) {
       return "border-gray-300 dark:border-gray-700";
     }
-    return Output.trim() === ExpectedOutput?.trim()
+    return isOutputMatching(Output, ExpectedOutput)
       ? "border-green-500 dark:border-green-500"
       : "border-red-500 dark:border-red-500";
   };
@@ -127,7 +128,9 @@ const TestCases = () => {
     let borderStyle = "border-transparent";
     const { Output = "", ExpectedOutput = "" } = problemTestCases[index] ?? {};
     if (Output) {
-      borderStyle = Output.trim() === ExpectedOutput.trim() ? "border-green-500" : "border-red-500";
+      borderStyle = isOutputMatching(Output, ExpectedOutput)
+        ? "border-green-500"
+        : "border-red-500";
     }
 
     return `${baseStyle} ${selectedStyle} ${borderStyle} text-gray-700 dark:text-gray-300`;
@@ -151,7 +154,7 @@ const TestCases = () => {
     }
     const updatedTestCases = [...problemTestCases];
     updatedTestCases[index].Input = newInput;
-    setTestCases({ testCases: updatedTestCases });
+    setTestCases({ ...testCases, testCases: updatedTestCases });
   };
 
   const handleExpectedOutputChange = (index: number, newOutput: string) => {
@@ -160,7 +163,7 @@ const TestCases = () => {
     }
     const updatedTestCases = [...problemTestCases];
     updatedTestCases[index].ExpectedOutput = newOutput;
-    setTestCases({ testCases: updatedTestCases });
+    setTestCases({ ...testCases, testCases: updatedTestCases });
   };
 
   const addTestCase = () => {
@@ -186,7 +189,7 @@ const TestCases = () => {
 
   const removeTestCase = (index: number) => {
     const updatedTestCases = problemTestCases.filter((_, caseIndex) => caseIndex !== index);
-    setTestCases({ testCases: updatedTestCases });
+    setTestCases({ ...testCases, testCases: updatedTestCases });
 
     setSelectedTab((prev) => Math.max(0, prev > index ? prev - 1 : prev));
   };
@@ -314,7 +317,7 @@ const TestCases = () => {
                   <div className="relative">
                     <div
                       className={`p-2 rounded-md whitespace-pre-wrap ${
-                        selectedOutput.trim() === selectedExpectedOutput.trim()
+                        isOutputMatching(selectedOutput, selectedExpectedOutput)
                           ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
                           : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300"
                       }`}

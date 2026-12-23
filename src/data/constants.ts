@@ -83,7 +83,12 @@ export const editorNotLoadedMessage = "Wait for the editor to load";
 export const runOnOtherProblemMessage = "A run is in progress on another problem";
 
 // Toast when the run cannot read the page of its problem: the user left it, or the tab closed.
-export const runProblemChangedMessage = "The run could not read the problem page. Open the problem and press Run again.";
+export const runProblemChangedMessage =
+  "The run could not read the problem page. Open the problem and press Run again.";
+
+// Toast when the tab does not show the problem of the editor: the user left it, or it closed.
+export const submitProblemChangedMessage =
+  "Nothing was submitted: the tab does not show the problem of this code. Open the problem and press Submit again.";
 
 export const PREVIEW_CODE = `#include <bits/stdc++.h>
 using namespace std;
