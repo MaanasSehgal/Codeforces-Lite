@@ -15,7 +15,6 @@ import React, { useEffect, useState, useRef } from "react";
 import { useCFStore } from "src/zustand/useCFStore";
 import { normalizeShortcut } from "src/utils/helper";
 import { runOnOtherProblemMessage } from "src/data/constants";
-import { RUNNER_DOWN_MESSAGE } from "src/utils/runnerOutage";
 import Timer from "./CodeTimer";
 
 const TopBar: React.FC<TopBarProps> = ({
@@ -45,30 +44,18 @@ const TopBar: React.FC<TopBarProps> = ({
   const animationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const hideTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const shortcutSettings = useCFStore((state) => state.shortcutSettings);
-  const runnerDownUntilMs = useCFStore((state) => state.runnerDownUntilMs);
-  const setRunnerDownUntilMs = useCFStore((state) => state.setRunnerDownUntilMs);
-  const [normalizedShortcutSettings, setNormalizedShortcutSettings] = useState<ShortcutSettings>({
-    run: normalizeShortcut(shortcutSettings.run),
-    submit: normalizeShortcut(shortcutSettings.submit),
-    reset: normalizeShortcut(shortcutSettings.reset),
-    format: normalizeShortcut(shortcutSettings.format),
-  });
+  const [normalizedShortcutSettings, setNormalizedShortcutSettings] = useState<ShortcutSettings>(
+    () => normalizeShortcutSettings(shortcutSettings)
+  );
   const SHOW_DURATION_MS = 4000;
-  const isRunnerDown = runnerDownUntilMs !== null;
-  const isRunDisabled = !currentSlug || isRunBusy || testCases.length === 0 || isRunnerDown;
-  const runTitle = isRunBusy && !isRunning && !isRunnerDown ? runOnOtherProblemMessage : undefined;
-
-  // Make Run available again when the outage cooldown ends.
-  useEffect(() => {
-    if (runnerDownUntilMs === null) {
-      return;
-    }
-    const reenableTimeout = setTimeout(
-      () => setRunnerDownUntilMs(null),
-      Math.max(0, runnerDownUntilMs - Date.now())
-    );
-    return () => clearTimeout(reenableTimeout);
-  }, [runnerDownUntilMs, setRunnerDownUntilMs]);
+  const isRunDisabled = !currentSlug || isRunBusy || testCases.length === 0;
+  const {
+    run: runShortcut,
+    submit: submitShortcut,
+    reset: resetShortcut,
+    format: formatShortcut,
+  } = normalizedShortcutSettings;
+  const runTitle = isRunBusy && !isRunning ? runOnOtherProblemMessage : undefined;
 
   useEffect(() => {
     const handleOnline = () => {
@@ -76,8 +63,12 @@ const TopBar: React.FC<TopBarProps> = ({
       setStatusText("Online");
       setShowStatusAnimation(true);
 
-      if (animationTimeoutRef.current) clearTimeout(animationTimeoutRef.current);
-      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+      if (animationTimeoutRef.current) {
+        clearTimeout(animationTimeoutRef.current);
+      }
+      if (hideTimeoutRef.current) {
+        clearTimeout(hideTimeoutRef.current);
+      }
 
       hideTimeoutRef.current = setTimeout(() => {
         setShowStatusAnimation(false);
@@ -89,8 +80,12 @@ const TopBar: React.FC<TopBarProps> = ({
       setStatusText("Offline");
       setShowStatusAnimation(true);
 
-      if (animationTimeoutRef.current) clearTimeout(animationTimeoutRef.current);
-      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+      if (animationTimeoutRef.current) {
+        clearTimeout(animationTimeoutRef.current);
+      }
+      if (hideTimeoutRef.current) {
+        clearTimeout(hideTimeoutRef.current);
+      }
 
       hideTimeoutRef.current = setTimeout(() => {
         setShowStatusAnimation(false);
@@ -103,18 +98,17 @@ const TopBar: React.FC<TopBarProps> = ({
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      if (animationTimeoutRef.current) clearTimeout(animationTimeoutRef.current);
-      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+      if (animationTimeoutRef.current) {
+        clearTimeout(animationTimeoutRef.current);
+      }
+      if (hideTimeoutRef.current) {
+        clearTimeout(hideTimeoutRef.current);
+      }
     };
   }, []);
 
   useEffect(() => {
-    setNormalizedShortcutSettings({
-      run: normalizeShortcut(shortcutSettings.run),
-      submit: normalizeShortcut(shortcutSettings.submit),
-      reset: normalizeShortcut(shortcutSettings.reset),
-      format: normalizeShortcut(shortcutSettings.format),
-    });
+    setNormalizedShortcutSettings(normalizeShortcutSettings(shortcutSettings));
   }, [shortcutSettings]);
 
   return (
@@ -272,19 +266,14 @@ const TopBar: React.FC<TopBarProps> = ({
 
         <div className="center-buttons">
           <div className="relative inline-flex shadow-sm">
-            {/* A disabled button gets no hover, so the wrapper shows the tooltip of a paused Run. */}
-            <span
-              className={`inline-flex ${isRunnerDown && "cursor-not-allowed"}`}
+            <button
+              disabled={isRunDisabled}
+              title={runTitle}
+              onClick={runCode}
               onMouseEnter={() => setShowRunTooltip(true)}
               onMouseLeave={() => setShowRunTooltip(false)}
-            >
-              <button
-                disabled={isRunDisabled}
-                title={runTitle}
-                onClick={runCode}
-                className={`
+              className={`
                                 ${isRunDisabled && "cursor-not-allowed"}
-                                ${isRunnerDown && "opacity-60 pointer-events-none"}
                                 h-7 px-3
                                 text-white text-sm font-medium
                                 bg-blue-500 hover:bg-blue-600
@@ -293,17 +282,16 @@ const TopBar: React.FC<TopBarProps> = ({
                                 flex items-center gap-1
                                 transition-colors
                             `}
-              >
-                {isRunning ? (
-                  <LoaderCircle className="animate-spin w-4 h-4" />
-                ) : (
-                  <>
-                    <Play className="w-4 h-4" />
-                    <span>Run</span>
-                  </>
-                )}
-              </button>
-            </span>
+            >
+              {isRunning ? (
+                <LoaderCircle className="animate-spin w-4 h-4" />
+              ) : (
+                <>
+                  <Play className="w-4 h-4" />
+                  <span>Run</span>
+                </>
+              )}
+            </button>
 
             {showRunTooltip && (
               <div
@@ -312,20 +300,16 @@ const TopBar: React.FC<TopBarProps> = ({
                                         px-2 py-1 rounded-lg text-xs text-black dark:text-white bg-gray-200 dark:bg-[#222222]
                                         shadow-lg min-w-max max-w-[90vw] whitespace-normal break-words"
               >
-                {isRunnerDown ? (
-                  <span>{RUNNER_DOWN_MESSAGE}</span>
-                ) : (
-                  <div className="flex items-center gap-1 flex-wrap justify-center">
-                    {normalizedShortcutSettings.run.split("+").map((key, index, arr) => (
-                      <React.Fragment key={index}>
-                        <kbd className="border border-gray-600 rounded px-1 text-[11px] font-semibold">
-                          {key.charAt(0).toUpperCase() + key.slice(1)}
-                        </kbd>
-                        {index < arr.length - 1 && <span className="mx-0.5 text-xs">+</span>}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                )}
+                <div className="flex items-center gap-1 flex-wrap justify-center">
+                  {runShortcut.split("+").map((key, index, shortcutKeys) => (
+                    <React.Fragment key={index}>
+                      <kbd className="border border-gray-600 rounded px-1 text-[11px] font-semibold">
+                        {key.charAt(0).toUpperCase() + key.slice(1)}
+                      </kbd>
+                      {index < shortcutKeys.length - 1 && <span className="mx-0.5 text-xs">+</span>}
+                    </React.Fragment>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -362,12 +346,12 @@ const TopBar: React.FC<TopBarProps> = ({
                                         shadow-lg min-w-max max-w-[90vw] whitespace-normal break-words"
               >
                 <div className="flex items-center gap-1 flex-wrap justify-center">
-                  {normalizedShortcutSettings.submit.split("+").map((key, index, arr) => (
+                  {submitShortcut.split("+").map((key, index, shortcutKeys) => (
                     <React.Fragment key={index}>
                       <kbd className="border border-gray-600 rounded px-1 text-[11px] font-semibold">
                         {key.charAt(0).toUpperCase() + key.slice(1)}
                       </kbd>
-                      {index < arr.length - 1 && <span className="mx-0.5 text-xs">+</span>}
+                      {index < shortcutKeys.length - 1 && <span className="mx-0.5 text-xs">+</span>}
                     </React.Fragment>
                   ))}
                 </div>
@@ -470,7 +454,7 @@ const TopBar: React.FC<TopBarProps> = ({
           <Timer theme={theme} />
           <button
             disabled={!currentSlug || isFormating}
-            title={`Format Code\nShortcut: ${normalizedShortcutSettings.format}`}
+            title={`Format Code\nShortcut: ${formatShortcut}`}
           >
             {isFormating ? (
               <LoaderCircle
@@ -495,10 +479,7 @@ const TopBar: React.FC<TopBarProps> = ({
               onClick={handleRedirectToLatestSubmission}
             />
           </button>
-          <button
-            disabled={!currentSlug}
-            title={`Reset Code\nShortcut: ${normalizedShortcutSettings.reset}`}
-          >
+          <button disabled={!currentSlug} title={`Reset Code\nShortcut: ${resetShortcut}`}>
             <RotateCcw
               color={theme === "light" ? "#666666" : "#ffffff"}
               size={16}
@@ -512,3 +493,13 @@ const TopBar: React.FC<TopBarProps> = ({
   );
 };
 export default TopBar;
+
+/**
+ * Returns the shortcuts in the form that the tooltips split into keys.
+ */
+const normalizeShortcutSettings = ({ run, submit, reset, format }: ShortcutSettings) => ({
+  run: normalizeShortcut(run),
+  submit: normalizeShortcut(submit),
+  reset: normalizeShortcut(reset),
+  format: normalizeShortcut(format),
+});

@@ -11,7 +11,6 @@
 
 - [Overview](#overview)
 - [Features](#features)
-- [How to get API Key?](#how-to-get-api-key)
 - [Browser Compatibility](#browser-compatibility)
 - [Local Setup for Developers](#local-setup-for-developers)
 - [How to Contribute?](#how-to-contribute)
@@ -44,7 +43,8 @@ Key features include:
   - Customizable indentation and line wrapping
   - Minimap navigation for quick code overview
   - Line numbers and editor customization
-- Built-in code execution system with real-time results
+- Built-in code execution system with real-time results, with no API key to set up
+  - Run sends your code and the test cases to the Codeforces Lite server, which runs them and does not store the code
   - Test against sample cases instantly
   - View execution time and memory usage
   - Custom test case input support
@@ -62,17 +62,10 @@ This comprehensive system combines coding, testing, and submission in one seamle
 
 ## 2. Code Execution
 
-### API CONFIGURATION
-
-![API Config](/public/assets/images/v1.1preview1.png)
-
 ### COMPILATION RESULTS HANDLING
 
 ![Compilation Results](/public/assets/images/v1.1preview2.png)
 
-### LIMITATIONS AND FUTURE ENHANCEMENTS
-
-![Limitations](/public/assets/images/v1.1preview3.png)
 
 ## 3. Dark Theme with Advanced Customization
 
@@ -190,37 +183,6 @@ Codeforces Lite is designed to be reliable, even with unstable internet connecti
 - [Microsoft Edge](https://www.microsoft.com/edge)
 
 This cross-browser compatibility ensures you can enjoy the enhanced Codeforces experience regardless of your preferred browser.
-
----
-
-## How to Get API Key?
-
-#### To use the run code feature, you'll need to set up an API key. Follow these steps:
-
-- See the YouTube video instructions: [Watch the video](https://youtu.be/ngHG_6NfByg)
-
-1. Sign up or log in to [RapidAPI](https://rapidapi.com/)
-2. Visit [Judge0 CE (GET a Submission) on RapidAPI](https://rapidapi.com/judge0-official/api/judge0-ce/playground/apiendpoint_70574edc-a45b-41f3-8960-3a652b81404a)
-3. Look for the **"Subscribe to Test"** button.
-   - If you see it, click it and choose a plan (a free plan is available). After subscribing, you will see the **"Test Endpoint"** button, and your API key will be active.
-     ![Subscribe to Test button](/public/assets/images/subscribe_btn.png)
-   - If you don't see the "Subscribe to Test" button, your API key is already active.
-   - You will see the "Test Endpoint" button. You can use it to test your API key.
-   - If you receive a 404 error, or if CF Lite reports the key as invalid, try using a different account.
-
-     ![Test Endpoint button](/public/assets/images/test_btn.png)
-4. You'll find your API key in the "Header Parameters" section. Copy the `X-RapidAPI-Key` value.
-
-   ![Copy API Key](/public/assets/images/api-guide2.png)
-
-5. Open Codeforces Lite extension and go to "API Settings" section
-6. Click the "Edit" button and paste your API keys
-
-   ![Paste API Key](/public/assets/images/api-guide3.png)
-
-7. Save the key to enable the run code feature
-
-🚀 You're all set! The code execution feature is now ready to use.
 
 ---
 

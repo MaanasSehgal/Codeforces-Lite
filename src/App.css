@@ -62,3 +62,59 @@ body {
   --scrollbar-thumb-bg: #2d3748;
   --scrollbar-thumb-hover-bg: #1a202c;
 }
+
+/* Opens the menu of a dropdown inside the panel, below its box. The menu of macOS puts the picked
+   option on the box, so a late option pushes the list off the screen. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    align-items: center;
+    border: 1px solid transparent;
+    padding-inline: 8px;
+  }
+
+  select::picker-icon {
+    font-size: 10px;
+    opacity: 0.7;
+  }
+
+  ::picker(select) {
+    position-try-order: normal;
+    margin-block: 4px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 4px;
+    border: 1px solid #d4d4d8;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #27272a;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  }
+
+  .dark ::picker(select) {
+    border-color: #3f3f46;
+    background: #242424;
+    color: #f4f4f5;
+  }
+
+  option {
+    min-height: 0;
+    padding: 5px 8px;
+    border-radius: 5px;
+  }
+
+  option:hover,
+  option:focus-visible {
+    outline: none;
+    background: #e4e4e7;
+  }
+
+  .dark option:hover,
+  .dark option:focus-visible {
+    background: #3a3a3a;
+  }
+}

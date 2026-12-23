@@ -128,19 +128,19 @@ class FeedbackPromptService {
    * rules hold, and the active tab, read after the verdict, is not a gym, group or running contest
    * page. A due card counts as shown. Makes no request except the contest list. Never throws.
    *
-   * @param hasJudge0Verdict - False for a run that got no status from Judge0 (network error, rate
-   *   limit, abort). Such a run is not a use and never shows the card.
+   * @param hasRunnerVerdict - False for a run that the code runner did not run (busy, too slow or
+   *   unreachable). Such a run is not a use and never shows the card.
    */
   async trackFeedbackRun({
     handle,
     status,
-    hasJudge0Verdict,
+    hasRunnerVerdict,
   }: {
     handle: string;
     status: string;
-    hasJudge0Verdict: boolean;
+    hasRunnerVerdict: boolean;
   }) {
-    if (!hasJudge0Verdict) {
+    if (!hasRunnerVerdict) {
       return false;
     }
     this.#lastRunStatus = status;

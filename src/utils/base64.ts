@@ -1,7 +1,7 @@
 const ENCODE_CHUNK_SIZE = 0x8000;
 
 /**
- * Encodes text as base64 of its UTF-8 bytes, the form Judge0 decodes.
+ * Encodes text as base64 of its UTF-8 bytes, the form the code runner decodes.
  * Accepts any character, including those outside Latin1 that `btoa` rejects.
  */
 export const encodeBase64Utf8 = (text: string): string => {
@@ -20,7 +20,7 @@ export const encodeBase64Utf8 = (text: string): string => {
  * Decodes base64 of UTF-8 bytes back to text.
  * Returns an empty string for a missing value. Invalid UTF-8 becomes U+FFFD, never an error.
  *
- * @param {string | null} [encodedText] - Judge0 may include line breaks in the base64.
+ * @param {string | null} [encodedText] - The base64 may hold line breaks.
  */
 export const decodeBase64Utf8 = (encodedText?: string | null): string => {
   if (!encodedText) {

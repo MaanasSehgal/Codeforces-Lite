@@ -1,12 +1,14 @@
 import { toast } from "sonner";
 import type { TestCaseArray } from "src/types/types";
 import {
+  getSavedCode,
   getTotalCodeSize,
   saveCode,
   saveTestCases,
   SaveOutcome,
 } from "src/utils/storage/codeStorage";
 import { SINGLE_CODE_LIMIT_BYTES } from "src/data/constants";
+import { isUntouchedTemplate } from "src/utils/codeHandlers";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
@@ -22,10 +24,35 @@ class ProblemStorageService {
   #slugsWithReportedFailure = new Set<string>();
 
   /**
+   * The editor code as this panel last loaded or saved it. Code that still equals it holds no edit
+   * of this panel.
+   */
+  #lastSyncedCode: string | null = null;
+
+  /**
+   * Remembers the code that the editor just loaded for the open problem.
+   */
+  rememberLoadedCode(editor: monaco.editor.IStandaloneCodeEditor | null) {
+    this.#lastSyncedCode = editor?.getValue() ?? null;
+  }
+
+  /**
+   * Returns true when another window saved newer code for the open problem and this panel holds no
+   * edit that the newer code would replace. A saved template that nobody edited is not newer code.
+   */
+  hasNewerSavedCode(slug: string, editor: monaco.editor.IStandaloneCodeEditor | null) {
+    const code = editor?.getValue();
+    const { code: savedCode = "" } = getSavedCode(slug) ?? {};
+    return code === this.#lastSyncedCode && savedCode !== code && !isUntouchedTemplate(savedCode);
+  }
+
+  /**
    * Reads the editor and persists it against `slug`. Synchronous on purpose: the save
    * paths run from tab events and from page teardown, and an `await` in either creates
    * a window where a second event interleaves and writes one problem's code under
    * another problem's slug.
+   * Code without an edit of this panel never replaces other saved code: the panel of another
+   * window saved that later.
    */
   saveCodeForSlug(
     slug: string | null,
@@ -36,11 +63,22 @@ class ProblemStorageService {
     }
 
     const code = editor.getValue();
+    // The editor is empty until the first load, and an empty save would replace real code.
+    if (!code && this.#lastSyncedCode === null) {
+      return { status: "saved" };
+    }
+    if (code === this.#lastSyncedCode && (getSavedCode(slug)?.code ?? code) !== code) {
+      return { status: "saved" };
+    }
+
     const position = editor.getPosition();
     const cursorOffset = position ? editor.getModel()?.getOffsetAt(position) : undefined;
 
     const saveOutcome = saveCode(slug, code, cursorOffset);
     this.#reportOutcome(slug, saveOutcome);
+    if (saveOutcome.status === "saved") {
+      this.#lastSyncedCode = code;
+    }
     return saveOutcome;
   }
 

@@ -64,6 +64,7 @@ const CodeEditor = ({
           fontFamily: getEditorFontStack(fontFamily),
           fontLigatures: true,
           tabSize: indentSize,
+          detectIndentation: false,
           automaticLayout: true,
           readOnly: false,
           wordWrap: lineWrapping ? "on" : "off",
@@ -76,6 +77,9 @@ const CodeEditor = ({
           cursorSmoothCaretAnimation,
           cursorStyle: cursorStyle || "line",
         });
+
+        // The options above set the indent for later models only.
+        monacoInstanceRef.current.getModel()?.updateOptions({ indentSize, tabSize: indentSize });
 
         if (templateCode) {
           monacoInstanceRef.current.setValue(templateCode);

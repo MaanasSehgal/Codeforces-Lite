@@ -91,7 +91,8 @@ browserAPI.runtime.onInstalled.addListener(async (details) => {
   }
 });
 
-// Helper function to send messages with browser compatibility
+// Helper function to send messages with browser compatibility. Every panel of every window gets
+// the message, so a tab message names its window and the other panels ignore it.
 const sendTabMessage = (message) => {
   browserAPI.runtime.sendMessage(message, (response) => {
     if (browserAPI.runtime.lastError) {
@@ -105,7 +106,7 @@ browserAPI.tabs.onActivated.addListener(async (activeInfo) => {
   try {
     const tab = await browserAPI.tabs.get(activeInfo.tabId);
     if (tab.url) {
-      sendTabMessage({ type: "TAB_SWITCH", url: tab.url });
+      sendTabMessage({ type: "TAB_SWITCH", url: tab.url, windowId: tab.windowId });
     }
   } catch (error) {
     console.error("Error getting tab info or sending message:", error);
@@ -117,7 +118,7 @@ browserAPI.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.url) {
     browserAPI.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (tabs.length > 0 && tabs[0].id === tabId) {
-        sendTabMessage({ type: "TAB_UPDATED", url: changeInfo.url });
+        sendTabMessage({ type: "TAB_UPDATED", url: changeInfo.url, windowId: tab.windowId });
       }
     });
   }
@@ -131,7 +132,7 @@ browserAPI.windows.onFocusChanged.addListener((windowId) => {
       if (window && window.tabs) {
         const tab = window.tabs.find((t) => t.active);
         if (tab && tab.url) {
-          sendTabMessage({ type: "WINDOW_FOCUSED", url: tab.url });
+          sendTabMessage({ type: "WINDOW_FOCUSED", url: tab.url, windowId });
         }
       }
     });
@@ -144,7 +145,8 @@ browserAPI.idle.onStateChanged.addListener((newState) => {
     // When the user returns to the browser
     browserAPI.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (tabs.length > 0) {
-        sendTabMessage({ type: "USER_RETURNED", url: tabs[0].url });
+        const [{ url, windowId }] = tabs;
+        sendTabMessage({ type: "USER_RETURNED", url, windowId });
       }
     });
   }

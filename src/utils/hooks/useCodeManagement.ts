@@ -1,7 +1,12 @@
 import { toast } from "sonner";
 import { useCFStore } from "src/zustand/useCFStore";
 import { selectLanguageInTab, resolveMonacoLanguage } from "src/utils/languages";
-import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
+import {
+  isUntouchedTemplate,
+  loadCodeWithCursor,
+  readTemplateWithCursor,
+} from "src/utils/codeHandlers";
+import ProblemStorageService from "src/utils/services/problem-storage-service";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
 
@@ -16,7 +21,7 @@ export const useCodeManagement = (
     if (!currentSlug) {
       return;
     }
-    const { code, cursorOffset } = readTemplateWithCursor();
+    const { code, cursorOffset } = readTemplateWithCursor(useCFStore.getState().language);
     loadCodeWithCursor(monacoInstanceRef.current, code, cursorOffset);
   };
 
@@ -25,20 +30,25 @@ export const useCodeManagement = (
     setLanguage(selectedLanguage);
     localStorage.setItem("preferredLanguage", selectedLanguage);
 
+    // Only the panel editor changes: the settings page picks the language of its template itself.
+    const editor = monacoInstanceRef.current;
+    const model = editor?.getModel();
+    if (model) {
+      monaco.editor.setModelLanguage(model, resolveMonacoLanguage(selectedLanguage));
+    }
+
+    // Show the template of the new language, unless the user already wrote code.
+    if (currentSlug && editor && isUntouchedTemplate(editor.getValue())) {
+      const { code, cursorOffset } = readTemplateWithCursor(selectedLanguage);
+      loadCodeWithCursor(editor, code, cursorOffset);
+      ProblemStorageService.rememberLoadedCode(editor);
+    }
+
     // Keep the Codeforces submit form on the same language; submit selects it again anyway.
     const [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
     const tabId = tab?.id;
     if (tabId) {
       void selectLanguageInTab(tabId, selectedLanguage);
-    }
-
-    if (monaco) {
-      monaco.editor.getEditors().forEach((editor) => {
-        const model = editor.getModel();
-        if (model) {
-          monaco.editor.setModelLanguage(model, resolveMonacoLanguage(selectedLanguage));
-        }
-      });
     }
   };
 

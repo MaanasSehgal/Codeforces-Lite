@@ -12,7 +12,6 @@ export const STORAGE_HARD_CAP_BYTES = 4.5 * 1024 * 1024;
 export const SINGLE_CODE_LIMIT_BYTES = 0.5 * 1024 * 1024; // single code limit in bytes, 0.5MB
 export const MAX_PROBLEM_IO_SIZE = 15; // max number problem IO size
 export const MAX_TEST_CASES = 5; // max number of test cases
-export const EXECUTE_CODE_LIMIT = 3 * 1000; // max number of minutes to execute code
 
 // Receives run and submit events for the Codeforces Lite usage dashboard.
 export const USAGE_API_URL = "https://cflite.maanassehgal.com/api/usage";
@@ -84,7 +83,12 @@ export const editorNotLoadedMessage = "Wait for the editor to load";
 export const runOnOtherProblemMessage = "A run is in progress on another problem";
 
 // Toast when the run cannot read the page of its problem: the user left it, or the tab closed.
-export const runProblemChangedMessage = "The run could not read the problem page. Open the problem and press Run again.";
+export const runProblemChangedMessage =
+  "The run could not read the problem page. Open the problem and press Run again.";
+
+// Toast when the tab does not show the problem of the editor: the user left it, or it closed.
+export const submitProblemChangedMessage =
+  "Nothing was submitted: the tab does not show the problem of this code. Open the problem and press Submit again.";
 
 export const PREVIEW_CODE = `#include <bits/stdc++.h>
 using namespace std;
@@ -113,7 +117,7 @@ int main() {
 export const DEFAULT_EDITOR_FONT_FAMILY = "default";
 
 export const DEFAULT_EDITOR_SETTINGS: EditorSettingsTypes = {
-  indentSize: 4,
+  indentSize: 2,
   theme: "vs-dark",
   lineWrapping: false,
   autoSuggestions: true,

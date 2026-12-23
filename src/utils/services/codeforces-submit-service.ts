@@ -1,5 +1,10 @@
 import { toast } from "sonner";
-import { editorNotLoadedMessage, isProduction } from "src/data/constants";
+import {
+  editorNotLoadedMessage,
+  isProduction,
+  submitProblemChangedMessage,
+  UNKNOWN_PAGE_READER_VALUE,
+} from "src/data/constants";
 import { getProblemName } from "src/utils/dom/getProblemName";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
 import { getUserId } from "src/utils/dom/getUserId";
@@ -10,14 +15,18 @@ import RunSubmitAnalyticsService, {
 import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
+import { getActiveTab } from "src/utils/browser/getActiveTab";
+import { getSlug } from "src/utils/helper";
 import { getLanguageLabel, selectLanguageInTab } from "src/utils/languages";
+import { useCFStore } from "src/zustand/useCFStore";
 
 // Reported back by the injected function, which runs in the Codeforces page where sonner
 // does not exist, so the panel raises the toast for whatever the page found missing.
 type SubmissionOutcome =
-  "submitted" | "fileInputMissing" | "submitButtonMissing" | "injectionFailed";
+  "submitted" | "problemChanged" | "fileInputMissing" | "submitButtonMissing" | "injectionFailed";
 
 const submissionFailureMessages: Record<Exclude<SubmissionOutcome, "submitted">, string> = {
+  problemChanged: submitProblemChangedMessage,
   fileInputMissing: "Couldn't find the Codeforces file upload field on this page",
   submitButtonMissing: "Couldn't find the Codeforces submit button on this page",
   injectionFailed: "Couldn't reach the Codeforces tab to submit. Reload the problem page.",
@@ -29,7 +38,8 @@ const submissionFailureMessages: Record<Exclude<SubmissionOutcome, "submitted">,
 class CodeforcesSubmitService {
   /**
    * Submits the editor code under the chosen language and records the submit. Shows a toast and
-   * sends no record when the page lacks the upload field or the submit button.
+   * sends no record when the page lacks the upload field or the submit button, or when the tab does
+   * not show the problem of the editor.
    */
   async handleSubmission(
     editor: monaco.editor.IStandaloneCodeEditor | null,
@@ -41,23 +51,37 @@ class CodeforcesSubmitService {
       return;
     }
 
-    const problemUrl = await getProblemUrl();
-    const problemName = await getProblemName();
-    problemName;
-    problemUrl;
-    const userId = await getUserId();
+    // Copy the code now and pin the submit to the tab of its problem: a tab switch changes both.
+    const { currentSlug: submitSlug } = useCFStore.getState();
+    const editorValue = editor.getValue();
+    const submitTab = await getActiveTab();
+    if (!submitSlug || !submitTab?.id || getSlug(submitTab.url ?? "") !== submitSlug) {
+      toast.error(submitProblemChangedMessage);
+      return;
+    }
+    const { id: submitTabId } = submitTab;
 
-    if (userId.includes("Unknown")) {
+    // Read the problem page, and stop when the tab left the problem or closed.
+    const pageDetails = await Promise.all([
+      getProblemUrl(submitTabId),
+      getProblemName(submitTabId),
+      getUserId(submitTabId),
+    ]).catch(() => null);
+    if (!pageDetails || getSlug(pageDetails[0]) !== submitSlug) {
+      toast.error(submitProblemChangedMessage);
+      return;
+    }
+    const [problemUrl, problemName, userId] = pageDetails;
+
+    if (userId === UNKNOWN_PAGE_READER_VALUE) {
       toast.error("Please login to Codeforces to submit code");
       return;
     }
 
     setIsSubmitting(true);
-    const editorValue = editor.getValue();
-    let [tab] = await browserAPI.tabs.query({ active: true, currentWindow: true });
 
     // Submit only under the editor's language, never under whatever the page had selected.
-    const selectedLanguageName = await selectLanguageInTab(tab.id!, language);
+    const selectedLanguageName = await selectLanguageInTab(submitTabId, language);
     if (!selectedLanguageName) {
       toast.error(
         `Codeforces does not offer ${getLanguageLabel(language)} for this problem. Pick another language.`
@@ -80,9 +104,15 @@ class CodeforcesSubmitService {
     const submissionOutcome = await new Promise<SubmissionOutcome>((resolve) => {
       browserAPI.scripting.executeScript(
         {
-          target: { tabId: tab.id! },
-          func: function (codeToSubmit) {
+          target: { tabId: submitTabId },
+          func: (codeToSubmit, expectedUrl) => {
             return new Promise<SubmissionOutcome>((resolveInner) => {
+              // The tab can open another problem while the language is set.
+              if (window.location.href !== expectedUrl) {
+                resolveInner("problemChanged");
+                return;
+              }
+
               const blob = new Blob([codeToSubmit], { type: "text/plain" });
               const file = new File([blob], "solution.txt", { type: "text/plain" });
               const dataTransfer = new DataTransfer();
@@ -112,7 +142,7 @@ class CodeforcesSubmitService {
               }, 200);
             });
           },
-          args: [editorValue],
+          args: [editorValue, problemUrl],
         },
         // An uninjectable tab leaves the results array empty, and reading through it would
         // throw here and leave the promise pending, which locks the submit button forever.

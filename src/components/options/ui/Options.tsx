@@ -45,6 +45,10 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
   const [isShortcutSettingsOpen, setIsShortcutSettingsOpen] = useState(false);
 
   const handlOpenThemeCustomizer = () => {
+    if (theme === "light") {
+      toast.error("Theme colors work in dark mode. Turn on Dark mode first.");
+      return;
+    }
     if (!currentUrl || (currentUrl && !currentUrl.includes("codeforces.com"))) {
       toast.error("You can only customize the theme while on Codeforces.");
       return;
@@ -82,15 +86,6 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
     {
       title: "Appearance",
       actions: [
-        ...(theme === "dark"
-          ? [
-              {
-                label: "Theme colors",
-                icon: <Settings size={16} color={iconColor} />,
-                onClick: handlOpenThemeCustomizer,
-              },
-            ]
-          : []),
         {
           label: "Dark mode",
           icon:
@@ -101,6 +96,11 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
             ),
           onClick: () => setTheme(theme === "light" ? "dark" : "light"),
           isActive: theme === "dark",
+        },
+        {
+          label: "Theme colors",
+          icon: <Settings size={16} color={iconColor} />,
+          onClick: handlOpenThemeCustomizer,
         },
         {
           label: "Restyle Codeforces",
