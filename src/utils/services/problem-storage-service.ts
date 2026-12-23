@@ -8,6 +8,7 @@ import {
   SaveOutcome,
 } from "src/utils/storage/codeStorage";
 import { SINGLE_CODE_LIMIT_BYTES } from "src/data/constants";
+import { isUntouchedTemplate } from "src/utils/codeHandlers";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 
 /**
@@ -37,12 +38,12 @@ class ProblemStorageService {
 
   /**
    * Returns true when another window saved newer code for the open problem and this panel holds no
-   * edit that the newer code would replace.
+   * edit that the newer code would replace. A saved template that nobody edited is not newer code.
    */
   hasNewerSavedCode(slug: string, editor: monaco.editor.IStandaloneCodeEditor | null) {
     const code = editor?.getValue();
-    const savedCode = getSavedCode(slug)?.code;
-    return code === this.#lastSyncedCode && !!savedCode && savedCode !== code;
+    const { code: savedCode = "" } = getSavedCode(slug) ?? {};
+    return code === this.#lastSyncedCode && savedCode !== code && !isUntouchedTemplate(savedCode);
   }
 
   /**

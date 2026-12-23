@@ -2,7 +2,7 @@ import { useCFStore } from "src/zustand/useCFStore";
 import { getSlug } from "src/utils/helper";
 import { getSavedCode } from "src/utils/storage/codeStorage";
 import ProblemStorageService from "src/utils/services/problem-storage-service";
-import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
+import { loadCodeWithCursor, readCodeOfProblem } from "src/utils/codeHandlers";
 import { accessRestrictionMessage } from "src/data/constants";
 import { useTestCases } from "./useTestCases";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
@@ -79,10 +79,7 @@ export const useTabEvents = () => {
       // exception: an edit of the old copy here would replace it.
       if (newSlug !== previousSlug) {
         if (newSlug) {
-          // Falls back to the template when there is no saved entry, and also when the
-          // saved entry is empty, which is what a problem opened and never typed in leaves.
-          const savedEntry = getSavedCode(newSlug);
-          const { code, cursorOffset } = savedEntry?.code ? savedEntry : readTemplateWithCursor();
+          const { code, cursorOffset } = readCodeOfProblem(newSlug, useCFStore.getState().language);
           loadCodeWithCursor(editor, code, cursorOffset);
           ProblemStorageService.rememberLoadedCode(editor);
           loadTestCases({ slug: newSlug });

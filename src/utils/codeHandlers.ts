@@ -1,5 +1,8 @@
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { TEMPLATE_CURSOR_MARKER } from "src/data/constants";
+import { LANGUAGE_OPTIONS } from "src/utils/languages";
+import { getSavedCode } from "src/utils/storage/codeStorage";
+import { readTemplate } from "src/utils/storage/templateStorage";
 
 /**
  * The options panel tells users to write "$0" where they want the caret in their
@@ -7,8 +10,10 @@ import { TEMPLATE_CURSOR_MARKER } from "src/data/constants";
  * Saved problem code is different: it carries its caret as a separate offset, which is
  * what keeps a solution containing a literal "$0" from being mangled every time it loads.
  */
-export const readTemplateWithCursor = (): { code: string; cursorOffset?: number } => {
-  const template = localStorage.getItem("template") || "";
+export const readTemplateWithCursor = (
+  language: string
+): { code: string; cursorOffset?: number } => {
+  const template = readTemplate(language);
   const markerOffset = template.indexOf(TEMPLATE_CURSOR_MARKER);
   if (markerOffset === -1) {
     return { code: template };
@@ -20,6 +25,27 @@ export const readTemplateWithCursor = (): { code: string; cursorOffset?: number 
     code: template.replaceAll(TEMPLATE_CURSOR_MARKER, ""),
     cursorOffset: markerOffset,
   };
+};
+
+/**
+ * Returns true for code that holds no work of the user: it is blank, or equals the template of a
+ * language.
+ */
+export const isUntouchedTemplate = (code: string) =>
+  !code.trim() || LANGUAGE_OPTIONS.some(({ value }) => readTemplateWithCursor(value).code === code);
+
+/**
+ * Returns the code that a problem opens with: the saved code, or the template of the language when
+ * the user has not written anything for the problem.
+ */
+export const readCodeOfProblem = (
+  slug: string,
+  language: string
+): { code: string; cursorOffset?: number } => {
+  const savedEntry = getSavedCode(slug);
+  return savedEntry && !isUntouchedTemplate(savedEntry.code)
+    ? savedEntry
+    : readTemplateWithCursor(language);
 };
 
 /**

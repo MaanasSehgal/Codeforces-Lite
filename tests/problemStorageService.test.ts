@@ -7,6 +7,7 @@ const SLUG = "2030/A";
 // Browser storage in memory, shared by the panels of all windows.
 const storageEntries = new Map<string, string>();
 Object.assign(globalThis, {
+  chrome: { runtime: { getURL: () => "" } },
   localStorage: {
     get length() {
       return storageEntries.size;
@@ -21,6 +22,7 @@ Object.assign(globalThis, {
 const { default: ProblemStorageService } =
   await import("src/utils/services/problem-storage-service");
 const { getSavedCode, saveCode } = await import("src/utils/storage/codeStorage");
+const { readTemplateWithCursor } = await import("src/utils/codeHandlers");
 
 let editorCode = "";
 const editor = {
@@ -142,6 +144,13 @@ describe("hasNewerSavedCode with the same problem open in two windows", () => {
     assert.equal(ProblemStorageService.hasNewerSavedCode(SLUG, editor), false);
 
     saveInOtherWindow("template");
+    assert.equal(ProblemStorageService.hasNewerSavedCode(SLUG, editor), false);
+  });
+
+  test("should be false when the saved code is a template that nobody edited", () => {
+    saveInOtherWindow(readTemplateWithCursor("cpp").code);
+    loadIntoPanel(readTemplateWithCursor("python").code);
+
     assert.equal(ProblemStorageService.hasNewerSavedCode(SLUG, editor), false);
   });
 });

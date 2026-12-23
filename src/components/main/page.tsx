@@ -2,7 +2,6 @@ import { useRef, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { formatCode, getSlug } from "src/utils/helper";
-import { getSavedCode } from "src/utils/storage/codeStorage";
 import { useCodePersistence } from "src/utils/hooks/useCodePersistence";
 import TopBar from "./editor/TopBar";
 import TestCases from "./testcases/TestCases";
@@ -13,7 +12,7 @@ import { useTestCases } from "src/utils/hooks/useTestCases";
 import { useTabEvents } from "src/utils/hooks/useTabEvents";
 import CodeforcesSubmitService from "src/utils/services/codeforces-submit-service";
 import ProblemStorageService from "src/utils/services/problem-storage-service";
-import { loadCodeWithCursor, readTemplateWithCursor } from "src/utils/codeHandlers";
+import { loadCodeWithCursor, readCodeOfProblem } from "src/utils/codeHandlers";
 import {
   accessRestrictionMessage,
   runOnOtherProblemMessage,
@@ -103,8 +102,7 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
         return;
       }
 
-      const savedEntry = getSavedCode(newSlug);
-      const { code, cursorOffset } = savedEntry?.code ? savedEntry : readTemplateWithCursor();
+      const { code, cursorOffset } = readCodeOfProblem(newSlug, useCFStore.getState().language);
       loadCodeWithCursor(monacoInstanceRef.current, code, cursorOffset);
       ProblemStorageService.rememberLoadedCode(monacoInstanceRef.current);
       loadTestCases({ slug: newSlug });
