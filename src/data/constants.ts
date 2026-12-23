@@ -117,7 +117,7 @@ int main() {
 export const DEFAULT_EDITOR_FONT_FAMILY = "default";
 
 export const DEFAULT_EDITOR_SETTINGS: EditorSettingsTypes = {
-  indentSize: 4,
+  indentSize: 2,
   theme: "vs-dark",
   lineWrapping: false,
   autoSuggestions: true,

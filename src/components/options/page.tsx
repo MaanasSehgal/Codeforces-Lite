@@ -1,5 +1,5 @@
 import { handleSaveTemplate } from "src/utils/localStorageHelper";
-import { readTemplate } from "src/utils/storage/templateStorage";
+import { readTemplate, resetTemplate, saveTemplate } from "src/utils/storage/templateStorage";
 import { LANGUAGE_OPTIONS, resolveMonacoLanguage } from "src/utils/languages";
 import { useEffect, useRef, useState } from "react";
 import { SettingsProps } from "src/types/types";
@@ -10,7 +10,8 @@ import CodeEditor from "src/components/main/editor/CodeEditor";
 import { useCFStore } from "src/zustand/useCFStore";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { browserAPI } from "src/utils/browser/browserDetect";
-import { Save } from "lucide-react";
+import { RotateCcw, Save } from "lucide-react";
+import { toast } from "sonner";
 
 const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) => {
   const monacoInstanceRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -19,10 +20,9 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
   const [templateLanguage, setTemplateLanguage] = useState(language);
 
   /**
-   * Shows the template of the picked language in the template editor.
+   * Shows a language and its template in the template editor.
    */
-  const handleTemplateLanguageChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const { value: pickedLanguage } = event.target;
+  const showTemplate = (pickedLanguage: string, template: string) => {
     setTemplateLanguage(pickedLanguage);
     const templateEditor = monacoInstanceRef.current;
     const templateModel = templateEditor?.getModel();
@@ -30,7 +30,29 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
       return;
     }
     monaco.editor.setModelLanguage(templateModel, resolveMonacoLanguage(pickedLanguage));
-    templateEditor.setValue(readTemplate(pickedLanguage));
+    templateEditor.setValue(template);
+  };
+
+  /**
+   * Gives the language its default template again. The toast can bring the replaced one back.
+   */
+  const handleResetTemplate = () => {
+    const replacedTemplate = monacoInstanceRef.current?.getValue();
+    if (replacedTemplate === undefined) {
+      return;
+    }
+    resetTemplate(templateLanguage);
+    showTemplate(templateLanguage, readTemplate(templateLanguage));
+    toast.success("Template reset to the default", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          saveTemplate(templateLanguage, replacedTemplate);
+          showTemplate(templateLanguage, replacedTemplate);
+        },
+      },
+      duration: 8000,
+    });
   };
 
   useEffect(() => {
@@ -83,14 +105,14 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
           />
           <div className="mx-auto w-full max-w-3xl flex flex-col items-center gap-2 border-t-2 border-zinc-800">
             <div className="flex w-full flex-col gap-2 py-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-lg font-semibold text-gray-800 dark:text-white">
                   Default template
                 </p>
                 <div className="flex items-center gap-2">
                   <select
                     value={templateLanguage}
-                    onChange={handleTemplateLanguageChange}
+                    onChange={({ target: { value } }) => showTemplate(value, readTemplate(value))}
                     aria-label="Template language"
                     className="rounded-lg bg-gray-200 px-2 py-1 text-[13px] text-gray-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 dark:bg-[#2a2a2a] dark:text-zinc-100"
                   >
@@ -100,6 +122,15 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
                       </option>
                     ))}
                   </select>
+                  <button
+                    onClick={handleResetTemplate}
+                    aria-label="Reset to the default template"
+                    title="Reset to the default template"
+                    className="flex items-center gap-1 rounded-lg bg-gray-200 px-2.5 py-1 text-[13px] font-semibold text-gray-700 shadow-sm transition-all duration-150 hover:bg-gray-300 active:scale-95 dark:bg-[#2a2a2a] dark:text-zinc-100 dark:hover:bg-[#3a3a3a]"
+                  >
+                    <RotateCcw size={14} />
+                    Reset
+                  </button>
                   <button
                     onClick={() => handleSaveTemplate(monacoInstanceRef.current, templateLanguage)}
                     aria-label="Save template"

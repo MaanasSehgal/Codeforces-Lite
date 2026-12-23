@@ -31,6 +31,18 @@ export const saveTemplate = (language: string, template: string) => {
 };
 
 /**
+ * Removes the saved template of one language, so the language has its default again.
+ *
+ * @param {string} language - An editor language value, such as `cpp`.
+ */
+export const resetTemplate = (language: string) => {
+  const savedTemplates = readStoredTemplates();
+  delete savedTemplates[language];
+  localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(savedTemplates));
+  localStorage.removeItem(LEGACY_TEMPLATE_STORAGE_KEY);
+};
+
+/**
  * Reads the saved templates. The old single template belongs to the language the user had
  * picked, or to C++.
  */

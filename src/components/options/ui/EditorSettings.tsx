@@ -33,7 +33,7 @@ const EditorSettings: React.FC<EditorSettingsProps> = ({ isOpen, onClose }) => {
   );
   const { language, fontSize } = useCFStore();
   const {
-    indentSize = 4,
+    indentSize = 2,
     theme,
     fontFamily,
     lineNumbers = "on",

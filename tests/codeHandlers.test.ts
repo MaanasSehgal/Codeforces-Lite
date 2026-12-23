@@ -19,7 +19,7 @@ Object.assign(globalThis, {
 const { isUntouchedTemplate, readCodeOfProblem, readTemplateWithCursor } =
   await import("src/utils/codeHandlers");
 const { saveCode } = await import("src/utils/storage/codeStorage");
-const { saveTemplate } = await import("src/utils/storage/templateStorage");
+const { resetTemplate, saveTemplate } = await import("src/utils/storage/templateStorage");
 
 beforeEach(() => storedValues.clear());
 
@@ -41,6 +41,22 @@ describe("isUntouchedTemplate", () => {
 
   test("fails for a template with one more character", () => {
     assert.equal(isUntouchedTemplate(`${readTemplateWithCursor("cpp").code}x`), false);
+  });
+});
+
+describe("resetTemplate", () => {
+  test("gives one language its default again and keeps the others", () => {
+    saveTemplate("cpp", "mine");
+    saveTemplate("java", "also mine");
+    resetTemplate("cpp");
+    assert.match(readTemplateWithCursor("cpp").code, /bits\/stdc/);
+    assert.equal(readTemplateWithCursor("java").code, "also mine");
+  });
+
+  test("does not bring back the single template of an old version", () => {
+    storedValues.set("template", "old one");
+    resetTemplate("cpp");
+    assert.match(readTemplateWithCursor("cpp").code, /bits\/stdc/);
   });
 });
 

@@ -9,34 +9,34 @@ export const DEFAULT_TEMPLATES: Readonly<Record<string, string>> = Object.freeze
 using namespace std;
 
 void solve() {
-    $0
+  $0
 }
 
 int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    int t = 1;
-    // cin >> t;
-    while (t--) {
-        solve();
-    }
-    return 0;
+  ios::sync_with_stdio(false);
+  cin.tie(nullptr);
+  int t = 1;
+  // cin >> t;
+  while (t--) {
+    solve();
+  }
+  return 0;
 }
 `,
   java: `import java.io.*;
 import java.util.*;
 
 public class Main {
-    public static void main(String[] args) throws IOException {
-        BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
-        StringBuilder output = new StringBuilder();
-        int t = 1;
-        // t = Integer.parseInt(reader.readLine().trim());
-        while (t-- > 0) {
-            $0
-        }
-        System.out.print(output);
+  public static void main(String[] args) throws IOException {
+    BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+    StringBuilder output = new StringBuilder();
+    int t = 1;
+    // t = Integer.parseInt(reader.readLine().trim());
+    while (t-- > 0) {
+      $0
     }
+    System.out.print(output);
+  }
 }
 `,
   python: `import sys
@@ -45,13 +45,13 @@ input = sys.stdin.readline
 
 
 def solve():
-    $0
+  $0
 
 
 t = 1
 # t = int(input())
 for _ in range(t):
-    solve()
+  solve()
 `,
   pypy: `import sys
 
@@ -59,13 +59,13 @@ input = sys.stdin.readline
 
 
 def solve():
-    $0
+  $0
 
 
 t = 1
 # t = int(input())
 for _ in range(t):
-    solve()
+  solve()
 `,
   javascript: `const lines = require("fs").readFileSync(0, "utf8").split("\\n");
 let lineIndex = 0;
@@ -78,11 +78,11 @@ for (let test = 0; test < t; test++) {
 }
 `,
   kotlin: `fun main() {
-    var t = 1
-    // t = readln().trim().toInt()
-    repeat(t) {
-        $0
-    }
+  var t = 1
+  // t = readln().trim().toInt()
+  repeat(t) {
+    $0
+  }
 }
 `,
   go: `package main
@@ -112,16 +112,16 @@ func main() {
   rust: `use std::io::{self, Read, Write};
 
 fn main() {
-    let mut input = String::new();
-    io::stdin().read_to_string(&mut input).unwrap();
-    let mut tokens = input.split_ascii_whitespace();
-    let mut output = String::new();
-    let t: usize = 1;
-    // let t: usize = tokens.next().unwrap().parse().unwrap();
-    for _ in 0..t {
-        $0
-    }
-    io::stdout().write_all(output.as_bytes()).unwrap();
+  let mut input = String::new();
+  io::stdin().read_to_string(&mut input).unwrap();
+  let mut tokens = input.split_ascii_whitespace();
+  let mut output = String::new();
+  let t: usize = 1;
+  // let t: usize = tokens.next().unwrap().parse().unwrap();
+  for _ in 0..t {
+    $0
+  }
+  io::stdout().write_all(output.as_bytes()).unwrap();
 }
 `,
   ruby: `t = 1
