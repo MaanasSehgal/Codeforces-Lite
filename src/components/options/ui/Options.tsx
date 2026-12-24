@@ -8,6 +8,7 @@ import {
   Keyboard,
   MessageSquare,
   Star,
+  Bug,
 } from "lucide-react";
 import { OptionsProps } from "src/types/types";
 import { useCFStore } from "src/zustand/useCFStore";
@@ -18,6 +19,7 @@ import EditorSettings from "./EditorSettings";
 import ShortcutSettingsComponent from "./ShortcutSettings";
 import { deleteCodesFromLocalStorage } from "src/utils/localStorageHelper";
 import { getSavedCodeCount } from "src/utils/storage/codeStorage";
+import { isCodeSharingOn, saveCodeSharing } from "src/utils/storage/codeSharingStorage";
 import { FEEDBACK_ORIGINS } from "src/utils/feedback/feedbackRules";
 import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
 
@@ -43,6 +45,7 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
   const [isThemeCustomizerOpen, setIsThemeCustomizerOpen] = useState(false);
   const [isEditorSettingsOpen, setIsEditorSettingsOpen] = useState(false);
   const [isShortcutSettingsOpen, setIsShortcutSettingsOpen] = useState(false);
+  const [isSharingCode, setIsSharingCode] = useState(isCodeSharingOn);
 
   const handlOpenThemeCustomizer = () => {
     if (theme === "light") {
@@ -66,6 +69,34 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
         onClick: deleteCodesFromLocalStorage,
       },
       duration: 8000,
+    });
+  };
+
+  /**
+   * Saves the code sharing choice and shows it on the button.
+   */
+  const updateCodeSharing = (isOn: boolean) => {
+    saveCodeSharing(isOn);
+    setIsSharingCode(isOn);
+    toast.success(isOn ? "Code sharing is on. Thank you!" : "Code sharing is off");
+  };
+
+  /**
+   * Turns code sharing off at once, or asks for consent before it turns on.
+   */
+  const handleShareCodeClick = () => {
+    if (isSharingCode) {
+      updateCodeSharing(false);
+      return;
+    }
+    toast("Share your code to fix bugs?", {
+      description:
+        "Each time you press Run, we store your code, test cases and result with your handle for 14 days. The creators of Codeforces Lite read them to fix wrong results. You can turn this off here at any time.",
+      action: {
+        label: "Share",
+        onClick: () => updateCodeSharing(true),
+      },
+      duration: 20000,
     });
   };
 
@@ -138,6 +169,12 @@ const Options = ({ theme, setTheme, changeUI, setChangeUI }: OptionsProps) => {
           label: "Send feedback",
           icon: <MessageSquare size={16} color={iconColor} />,
           onClick: () => setFeedbackFormOrigin(FEEDBACK_ORIGINS.SETTINGS),
+        },
+        {
+          label: "Share code to fix bugs",
+          icon: <Bug size={16} color={isSharingCode ? "#22c55e" : iconColor} />,
+          onClick: handleShareCodeClick,
+          isActive: isSharingCode,
         },
         {
           label: "Rate extension",
