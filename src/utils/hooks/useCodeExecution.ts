@@ -18,6 +18,7 @@ import { getTimeLimit } from "src/utils/dom/getTimeLimit";
 import { getProblemUrl } from "src/utils/dom/getProblemUrl";
 import { getActiveTab } from "src/utils/browser/getActiveTab";
 import { getSlug } from "src/utils/helper";
+import { isCodeSharingOn } from "src/utils/storage/codeSharingStorage";
 import ProblemStorageService from "src/utils/services/problem-storage-service";
 import type { TestCaseArray } from "src/types/types";
 import FeedbackPromptService from "src/utils/services/feedback-prompt-service";
@@ -101,6 +102,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
         stdin: encodeBase64Utf8(Input),
         expected: encodeBase64Utf8(ExpectedOutput),
       })),
+      ...(isCodeSharingOn() ? { shareCode: true } : {}),
     });
 
     // Show why the code did not run.

@@ -88,6 +88,7 @@ const GATEWAY_STATUS_TO_RUN_FAILURE_MAP: Readonly<Record<number, BackendRunFailu
  * - source: the program to run, as base64 text.
  * - timeLimit: seconds per sample test, or 0 when the problem page shows none.
  * - cases: the input and the expected output of each sample test, as base64 text.
+ * - shareCode: true when the user agreed that the backend keeps this run; absent otherwise.
  */
 export type BackendRunRequest = {
   eventId: string;
@@ -101,6 +102,7 @@ export type BackendRunRequest = {
   source: string;
   timeLimit: number;
   cases: { stdin: string; expected: string }[];
+  shareCode?: true;
 };
 
 /**
