@@ -9,6 +9,7 @@ import {
 } from "src/data/constants";
 import RunSubmitAnalyticsService, {
   USAGE_EVENT_KINDS,
+  USAGE_EVENT_STATUSES,
   type UsageOutboxRecordInput,
 } from "src/utils/services/run-submit-analytics-service";
 import BackendRunService, { type BackendRunFailure } from "src/utils/services/backend-run-service";
@@ -113,11 +114,15 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     const { results } = backendRun;
     sampleCases.forEach((testCase: any, index: number) => {
       const runResult = results[index];
+      const { verdict: caseVerdict } = runResult;
       testCase.TimeAndMemory = getTimeAndMemory(runResult);
 
       // A result that cannot be decoded fails its own case only.
       try {
         testCase.Output = handleExecutionStatus(runResult, runTestCases);
+        if (caseVerdict) {
+          testCase.IsPassed = caseVerdict === USAGE_EVENT_STATUSES.ACCEPTED;
+        }
       } catch {
         testCase.Output = UNREADABLE_OUTPUT;
         runTestCases.ErrorMessage ||= "Internal Error";
@@ -184,6 +189,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       runTestCases.ErrorMessage = "";
       problemTestCases.forEach((testCase: any) => {
         testCase.Output = "";
+        testCase.IsPassed = undefined;
         testCase.TimeAndMemory = { Time: "0", Memory: "0" };
       });
       publishRunResult(runSlug, runTestCases);

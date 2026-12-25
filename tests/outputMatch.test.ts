@@ -2,9 +2,9 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import "./support/srcAlias.ts";
 
-const { isOutputMatching } = await import("src/utils/outputMatch");
+const { isTestCasePassed } = await import("src/utils/outputMatch");
 
-describe("isOutputMatching", () => {
+describe("isTestCasePassed", () => {
   const matchingCases = [
     ["the same text", "4", "4"],
     ["a final newline", "4\n", "4"],
@@ -15,7 +15,7 @@ describe("isOutputMatching", () => {
   ];
   for (const [description, output, expectedOutput] of matchingCases) {
     test(`should match with ${description}`, () => {
-      assert.equal(isOutputMatching(output, expectedOutput), true);
+      assert.equal(isTestCasePassed({ Output: output, ExpectedOutput: expectedOutput }), true);
     });
   }
 
@@ -29,18 +29,26 @@ describe("isOutputMatching", () => {
   ];
   for (const [description, output, expectedOutput] of differentCases) {
     test(`should not match with ${description}`, () => {
-      assert.equal(isOutputMatching(output, expectedOutput), false);
+      assert.equal(isTestCasePassed({ Output: output, ExpectedOutput: expectedOutput }), false);
     });
   }
 
+  test("should follow the verdict of the backend over the text", () => {
+    assert.equal(isTestCasePassed({ Output: "YES", ExpectedOutput: "Yes", IsPassed: true }), true);
+    assert.equal(isTestCasePassed({ Output: "1", ExpectedOutput: "1", IsPassed: false }), false);
+  });
+
   test("should not match a missing output with an expected one", () => {
-    assert.equal(isOutputMatching(undefined, "1"), false);
+    assert.equal(isTestCasePassed({ ExpectedOutput: "1" }), false);
   });
 
   test("should compare 1,000,000 spaces before a letter in under a second", () => {
     const startMs = performance.now();
 
-    assert.equal(isOutputMatching(`${" ".repeat(1_000_000)}x\n1`, "1"), false);
+    assert.equal(
+      isTestCasePassed({ Output: `${" ".repeat(1_000_000)}x\n1`, ExpectedOutput: "1" }),
+      false
+    );
     assert.ok(performance.now() - startMs < 1000);
   });
 });

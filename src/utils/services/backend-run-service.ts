@@ -105,7 +105,7 @@ export type BackendRunRequest = {
 
 /**
  * The result of one sample test. Text fields are base64, `time` is in seconds and `memory` is
- * in KB.
+ * in KB. `verdict` is that of this test alone.
  */
 export type BackendRunCaseResult = {
   status_id: number;
@@ -114,6 +114,7 @@ export type BackendRunCaseResult = {
   compile_output: string | null;
   time: string | null;
   memory: number | null;
+  verdict?: string;
 };
 
 /**

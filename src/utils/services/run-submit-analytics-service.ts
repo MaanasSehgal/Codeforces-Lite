@@ -7,7 +7,7 @@
 import { USAGE_API_URL } from "src/data/constants";
 import type { TestCaseArray } from "src/types/types";
 import { browserAPI } from "src/utils/browser/browserDetect";
-import { isOutputMatching } from "src/utils/outputMatch";
+import { isTestCasePassed } from "src/utils/outputMatch";
 import { safeRun } from "src/utils/safeRun";
 import { isString } from "src/utils/typeChecks";
 
@@ -143,15 +143,14 @@ export type UsageOutboxRecordInput = Pick<
 class RunSubmitAnalyticsService {
   /**
    * Returns the status of a finished run from its test cases. The first error message wins;
-   * without one, the run is Accepted only when every case has its expected output.
+   * without one, the run is Accepted only when every case has a right output.
    */
   resolveRunStatus({ ErrorMessage, testCases }: TestCaseArray) {
     if (ErrorMessage) {
       return ErrorMessage;
     }
     const isEveryCasePassed =
-      testCases.length > 0 &&
-      testCases.every(({ ExpectedOutput, Output }) => isOutputMatching(Output, ExpectedOutput));
+      testCases.length > 0 && testCases.every((testCase) => isTestCasePassed(testCase));
     return isEveryCasePassed ? USAGE_EVENT_STATUSES.ACCEPTED : USAGE_EVENT_STATUSES.WRONG_ANSWER;
   }
 

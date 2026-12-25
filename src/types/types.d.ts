@@ -58,6 +58,8 @@ export interface TestCase {
     Time: string;
     Memory: string;
   };
+  /** The verdict of the backend on `Output`. Absent when it judged none for this expected output. */
+  IsPassed?: boolean;
 }
 
 export type TestCaseArray = {
