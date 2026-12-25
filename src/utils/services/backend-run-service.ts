@@ -105,7 +105,7 @@ export type BackendRunRequest = {
 
 /**
  * The result of one sample test. Text fields are base64, `time` is in seconds and `memory` is
- * in KB.
+ * in KB. `verdict` is that of this test alone.
  */
 export type BackendRunCaseResult = {
   status_id: number;
@@ -114,6 +114,7 @@ export type BackendRunCaseResult = {
   compile_output: string | null;
   time: string | null;
   memory: number | null;
+  verdict?: string;
 };
 
 /**
@@ -132,10 +133,17 @@ export type BackendRunFailure = {
  * What became of a run. A run that a host ran has these fields.
  * - isRecorded: true when the backend counted the run.
  * - verdict: the verdict of the whole run, as the usage API stores it.
+ * - note: what the user must know about that verdict. Empty when it needs no note.
  * - results: one result per sample test, in the order of the request.
  */
 export type BackendRun =
-  | { isRun: true; isRecorded: boolean; verdict: string; results: BackendRunCaseResult[] }
+  | {
+      isRun: true;
+      isRecorded: boolean;
+      verdict: string;
+      note: string;
+      results: BackendRunCaseResult[];
+    }
   | BackendRunFailure;
 
 /**
@@ -197,7 +205,7 @@ class BackendRunService {
   async #readHostAnswer(response: Response, caseCount: number) {
     const { ok, status } = response;
     const hostAnswer = await response.json().catch(() => null);
-    const { message, recorded = false, verdict = "", results = [] } = hostAnswer ?? {};
+    const { message, recorded = false, verdict = "", note, results = [] } = hostAnswer ?? {};
 
     // A gateway answered in place of the route.
     if (!ok && (typeof message !== "string" || !message)) {
@@ -222,7 +230,7 @@ class BackendRunService {
           (caseResult?.status_id ?? INTERNAL_ERROR_STATUS_ID) !== INTERNAL_ERROR_STATUS_ID
       );
     const backendRun: BackendRun = hasEveryResult
-      ? { isRun: true, isRecorded: recorded === true, verdict, results }
+      ? { isRun: true, isRecorded: recorded === true, verdict, note: note ?? "", results }
       : BACKEND_RUN_FAILURES.FAILED;
     return { backendRun, isNextHostDue: false };
   }

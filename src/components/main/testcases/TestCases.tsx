@@ -5,7 +5,7 @@ import { selectIsRunningHere, useCFStore } from "src/zustand/useCFStore";
 import { CircleX, Plus, Copy, Check, RotateCcw, Terminal, LoaderCircle } from "lucide-react";
 import TestCaseNotAccess from "./TestCaseNotAccess";
 import { useTestCases } from "src/utils/hooks/useTestCases";
-import { isOutputMatching } from "src/utils/outputMatch";
+import { isTestCasePassed } from "src/utils/outputMatch";
 import { browserAPI } from "src/utils/browser/browserDetect";
 import FeedbackCard from "src/components/feedback/FeedbackCard";
 
@@ -37,14 +37,19 @@ const TestCases = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
   const { requestTestCases } = useTestCases();
-  const { testCases: problemTestCases, ErrorMessage: errorMessage } = testCases;
+  const {
+    testCases: problemTestCases,
+    ErrorMessage: errorMessage,
+    VerdictNote: verdictNote,
+  } = testCases;
   const caseCount = problemTestCases.length;
+  const selectedTestCase: Partial<TestCase> = problemTestCases[selectedTab] ?? {};
   const {
     Input: selectedInput = "",
     ExpectedOutput: selectedExpectedOutput = "",
     Output: selectedOutput = "",
     TimeAndMemory: selectedTimeAndMemory,
-  }: Partial<TestCase> = problemTestCases[selectedTab] ?? {};
+  } = selectedTestCase;
   const { Time: selectedTime, Memory: selectedMemory } = selectedTimeAndMemory ?? {};
   const {
     input: isInputCopied,
@@ -67,22 +72,17 @@ const TestCases = () => {
     if (!selectedOutput) {
       return false;
     }
-    return (
-      caseCount > 0 &&
-      problemTestCases.every(({ Output, ExpectedOutput }) =>
-        isOutputMatching(Output, ExpectedOutput)
-      )
-    );
+    return caseCount > 0 && problemTestCases.every((testCase) => isTestCasePassed(testCase));
   };
 
   /**
-   * Returns the border of a text box of one test: its output against the expected output.
+   * Returns the border of a text box of one test, by the verdict on its output.
    */
-  const getInputBorderColor = ({ Output, ExpectedOutput }: Partial<TestCase>) => {
-    if (!Output) {
+  const getInputBorderColor = (testCase: Partial<TestCase>) => {
+    if (!testCase.Output) {
       return "border-gray-300 dark:border-gray-700";
     }
-    return isOutputMatching(Output, ExpectedOutput)
+    return isTestCasePassed(testCase)
       ? "border-green-500 dark:border-green-500"
       : "border-red-500 dark:border-red-500";
   };
@@ -110,9 +110,14 @@ const TestCases = () => {
     }
     if (selectedOutput) {
       return (
-        <div className="flex items-center gap-2">
-          <div className="text-base font-medium text-red-500">Wrong Answer</div>
-          {runUsage}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <div className="text-base font-medium text-red-500">Wrong Answer</div>
+            {runUsage}
+          </div>
+          {verdictNote && (
+            <div className="text-sm text-yellow-700 dark:text-yellow-500">{verdictNote}</div>
+          )}
         </div>
       );
     }
@@ -126,11 +131,9 @@ const TestCases = () => {
     const selectedStyle = selectedTab === index ? "bg-gray-300 dark:bg-zinc-800" : "bg-transparent";
 
     let borderStyle = "border-transparent";
-    const { Output = "", ExpectedOutput = "" } = problemTestCases[index] ?? {};
-    if (Output) {
-      borderStyle = isOutputMatching(Output, ExpectedOutput)
-        ? "border-green-500"
-        : "border-red-500";
+    const testCase: Partial<TestCase> = problemTestCases[index] ?? {};
+    if (testCase.Output) {
+      borderStyle = isTestCasePassed(testCase) ? "border-green-500" : "border-red-500";
     }
 
     return `${baseStyle} ${selectedStyle} ${borderStyle} text-gray-700 dark:text-gray-300`;
@@ -163,6 +166,8 @@ const TestCases = () => {
     }
     const updatedTestCases = [...problemTestCases];
     updatedTestCases[index].ExpectedOutput = newOutput;
+    // The backend judged the output against the text before the edit.
+    updatedTestCases[index].IsPassed = undefined;
     setTestCases({ ...testCases, testCases: updatedTestCases });
   };
 
@@ -271,12 +276,7 @@ const TestCases = () => {
                       ref={inputRef}
                       value={selectedInput}
                       onChange={(e) => handleInputChange(selectedTab, e.target.value)}
-                      className={`mono-font w-full p-2 border rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white transition-colors duration-200 ${getInputBorderColor(
-                        {
-                          Output: selectedOutput,
-                          ExpectedOutput: selectedExpectedOutput,
-                        }
-                      )}`}
+                      className={`mono-font w-full p-2 border rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white transition-colors duration-200 ${getInputBorderColor(selectedTestCase)}`}
                     />
                   </label>
                   <button
@@ -294,12 +294,7 @@ const TestCases = () => {
                       ref={outputRef}
                       value={selectedExpectedOutput}
                       onChange={(e) => handleExpectedOutputChange(selectedTab, e.target.value)}
-                      className={`mono-font w-full p-2 border rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white transition-colors duration-200 ${getInputBorderColor(
-                        {
-                          Output: selectedOutput,
-                          ExpectedOutput: selectedExpectedOutput,
-                        }
-                      )}`}
+                      className={`mono-font w-full p-2 border rounded-md bg-white dark:bg-zinc-800 text-gray-900 dark:text-white transition-colors duration-200 ${getInputBorderColor(selectedTestCase)}`}
                     />
                   </label>
                   <button
@@ -317,7 +312,7 @@ const TestCases = () => {
                   <div className="relative">
                     <div
                       className={`p-2 rounded-md whitespace-pre-wrap ${
-                        isOutputMatching(selectedOutput, selectedExpectedOutput)
+                        isTestCasePassed(selectedTestCase)
                           ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
                           : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300"
                       }`}

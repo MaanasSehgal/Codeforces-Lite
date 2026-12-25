@@ -58,11 +58,15 @@ export interface TestCase {
     Time: string;
     Memory: string;
   };
+  /** The verdict of the backend on `Output`. Absent when it judged none for this expected output. */
+  IsPassed?: boolean;
 }
 
 export type TestCaseArray = {
   testCases: TestCase[];
   ErrorMessage?: string;
+  /** What the backend says about the verdict of the last run. Empty when it says nothing. */
+  VerdictNote?: string;
 };
 
 export interface ThemeSettings {
