@@ -86,6 +86,23 @@ describe("runSampleTests", () => {
     assert.deepEqual(JSON.parse(String(options.body)), RUN_REQUEST);
   });
 
+  test("should give the note of the backend, or an empty one from a backend without notes", async () => {
+    const { body } = buildRunAnswer({});
+    const noteCases: [object, string][] = [
+      [{ ...body, note: "May be valid." }, "May be valid."],
+      [{ ...body, note: null }, ""],
+      [body, ""],
+    ];
+    for (const [answerBody, expectedNote] of noteCases) {
+      answerRequestsWith({ body: answerBody });
+
+      const backendRun = await runOnce();
+
+      assert.ok(backendRun.isRun);
+      assert.equal(backendRun.note, expectedNote);
+    }
+  });
+
   test("a run that the backend did not count keeps the verdict of the server", async () => {
     answerRequestsWith(buildRunAnswer({ recorded: false }));
 

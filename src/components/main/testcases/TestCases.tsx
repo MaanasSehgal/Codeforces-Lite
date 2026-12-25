@@ -37,7 +37,11 @@ const TestCases = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
   const { requestTestCases } = useTestCases();
-  const { testCases: problemTestCases, ErrorMessage: errorMessage } = testCases;
+  const {
+    testCases: problemTestCases,
+    ErrorMessage: errorMessage,
+    VerdictNote: verdictNote,
+  } = testCases;
   const caseCount = problemTestCases.length;
   const selectedTestCase: Partial<TestCase> = problemTestCases[selectedTab] ?? {};
   const {
@@ -106,9 +110,14 @@ const TestCases = () => {
     }
     if (selectedOutput) {
       return (
-        <div className="flex items-center gap-2">
-          <div className="text-base font-medium text-red-500">Wrong Answer</div>
-          {runUsage}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <div className="text-base font-medium text-red-500">Wrong Answer</div>
+            {runUsage}
+          </div>
+          {verdictNote && (
+            <div className="text-sm text-yellow-700 dark:text-yellow-500">{verdictNote}</div>
+          )}
         </div>
       );
     }

@@ -65,6 +65,8 @@ export interface TestCase {
 export type TestCaseArray = {
   testCases: TestCase[];
   ErrorMessage?: string;
+  /** What the backend says about the verdict of the last run. Empty when it says nothing. */
+  VerdictNote?: string;
 };
 
 export interface ThemeSettings {

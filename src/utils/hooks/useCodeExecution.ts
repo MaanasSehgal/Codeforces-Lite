@@ -111,7 +111,8 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
     }
 
     // Show one result per test case, in the same order.
-    const { results } = backendRun;
+    const { results, note } = backendRun;
+    runTestCases.VerdictNote = note;
     sampleCases.forEach((testCase: any, index: number) => {
       const runResult = results[index];
       const { verdict: caseVerdict } = runResult;
@@ -187,6 +188,7 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
       // Clear the previous verdicts, so a return to the problem mid-run shows none of them.
       const { testCases: problemTestCases } = runTestCases;
       runTestCases.ErrorMessage = "";
+      runTestCases.VerdictNote = "";
       problemTestCases.forEach((testCase: any) => {
         testCase.Output = "";
         testCase.IsPassed = undefined;
