@@ -4,6 +4,7 @@ import { decodeBase64Utf8, encodeBase64Utf8 } from "src/utils/base64";
 import {
   editorNotLoadedMessage,
   isProduction,
+  noTestCaseToRunMessage,
   runProblemChangedMessage,
   UNKNOWN_PAGE_READER_VALUE,
 } from "src/data/constants";
@@ -140,6 +141,14 @@ export const useCodeExecution = (editor: monaco.editor.IStandaloneCodeEditor | n
   const runCode = async () => {
     if (!editor) {
       toast(editorNotLoadedMessage);
+      return;
+    }
+
+    // Stop a run with no test case before it takes the run lock.
+    const { testCases: { testCases: casesToRun = [] } = {} } = useCFStore.getState();
+    if (casesToRun.length === 0) {
+      // The same id keeps repeated presses from stacking toasts.
+      toast.error(noTestCaseToRunMessage, { id: "run-without-test-cases" });
       return;
     }
 
