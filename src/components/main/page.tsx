@@ -62,8 +62,6 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
   useCodePersistence(monacoInstanceRef, isEditorReady);
   const shortcutSettings = useCFStore((state: any) => state.shortcutSettings);
   const pressedKeysRef = useRef<Set<string>>(new Set());
-  // Reset on keyup so holding the shortcut down for a no-op action doesn't spam a toast.
-  const hasShownAccessRestrictionToastRef = useRef(false);
   const isRunning = useCFStore(selectIsRunningHere);
 
   useEffect(() => {
@@ -112,19 +110,30 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
   }, [isEditorReady]);
 
   useEffect(() => {
+    /**
+     * Records a pressed key and runs the shortcut it completes. No shortcut runs before the editor
+     * loads, on the settings screen or in the feedback form.
+     */
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (showOptions) {
+      const { feedbackFormOrigin } = useCFStore.getState();
+      if (showOptions || feedbackFormOrigin || !monacoInstanceRef.current) {
         return;
       }
       pressedKeysRef.current.add(event.key);
       handleShortcutActions(event);
     };
 
-    const handleKeyUp = () => {
+    /**
+     * Forgets the pressed keys on a key release, or when the panel loses focus.
+     */
+    const releasePressedKeys = () => {
       pressedKeysRef.current.clear();
-      hasShownAccessRestrictionToastRef.current = false;
     };
 
+    /**
+     * Runs the action of the configured shortcut that the pressed keys spell. The keys of a shortcut
+     * never reach the focused field or button.
+     */
     const handleShortcutActions = (event: KeyboardEvent) => {
       const { run, submit, reset, format } = shortcutSettings;
       const keysArray = Array.from(pressedKeysRef.current);
@@ -134,16 +143,19 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
         return;
       }
 
+      // Stop the browser from also clicking the focused button or adding a newline.
+      event.stopPropagation();
+      event.preventDefault();
+
+      // A held shortcut counts as one press, so it cannot submit the same code again and again.
+      if (event.repeat) {
+        return;
+      }
+
       // currentSlug is null whenever the active tab isn't a Codeforces problem page, which is
       // also when the editor above is read-only. Shortcuts can't run against it, so tell the
       // user why instead of silently doing nothing.
       if (!currentSlug) {
-        event.stopPropagation();
-        event.preventDefault();
-        if (hasShownAccessRestrictionToastRef.current) {
-          return;
-        }
-        hasShownAccessRestrictionToastRef.current = true;
         toast.error(shortcutAccessRestrictionMessage);
         return;
       }
@@ -151,22 +163,18 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
       switch (shortcutString) {
         case run:
           if (runningSlug !== null) {
-            // The same id keeps a held shortcut from stacking toasts.
+            // The same id keeps repeated presses from stacking toasts.
             if (!isRunning) {
               toast.error(runOnOtherProblemMessage, { id: "run-on-other-problem" });
             }
             return;
           }
-          event.stopPropagation();
-          event.preventDefault();
           runCode();
           break;
         case submit:
           if (isSubmitting) {
             return;
           }
-          event.stopPropagation();
-          event.preventDefault();
           CodeforcesSubmitService.handleSubmission(
             monacoInstanceRef.current,
             setIsSubmitting,
@@ -174,32 +182,26 @@ const Main: React.FC<MainProps> = ({ showOptions, setShowOptions, theme }) => {
           );
           break;
         case reset:
-          event.stopPropagation();
-          event.preventDefault();
           handleResetCode();
           break;
         case format:
           if (isFormating) {
             return;
           }
-          event.stopPropagation();
-          event.preventDefault();
           handleFormatCode();
           break;
       }
     };
 
-    const domNode = monacoInstanceRef?.current?.getDomNode() ?? null;
-    if (!domNode) {
-      return;
-    }
-
-    domNode.addEventListener("keydown", handleKeyDown, { capture: true });
-    domNode.addEventListener("keyup", handleKeyUp, { capture: true });
+    // Listen on the panel window, so a shortcut works wherever the focus is in the panel.
+    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    window.addEventListener("keyup", releasePressedKeys, { capture: true });
+    window.addEventListener("blur", releasePressedKeys);
 
     return () => {
-      domNode.removeEventListener("keydown", handleKeyDown, { capture: true });
-      domNode.removeEventListener("keyup", handleKeyUp, { capture: true });
+      window.removeEventListener("keydown", handleKeyDown, { capture: true });
+      window.removeEventListener("keyup", releasePressedKeys, { capture: true });
+      window.removeEventListener("blur", releasePressedKeys);
     };
   }, [showOptions, currentSlug, runCode]);
 
