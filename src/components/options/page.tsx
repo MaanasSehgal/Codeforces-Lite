@@ -106,15 +106,16 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
           <div className="mx-auto w-full max-w-3xl flex flex-col items-center gap-2 border-t-2 border-zinc-800">
             <div className="flex w-full flex-col gap-2 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-lg font-semibold text-gray-800 dark:text-white">
+                <p className="text-base font-semibold text-gray-800 dark:text-white">
                   Default template
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  {/* As wide as its longest language, so the buttons beside it stay in place. */}
                   <select
                     value={templateLanguage}
                     onChange={({ target: { value } }) => showTemplate(value, readTemplate(value))}
                     aria-label="Template language"
-                    className="rounded-lg bg-gray-200 px-2 py-1 text-[13px] text-gray-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 dark:bg-[#2a2a2a] dark:text-zinc-100"
+                    className="min-w-24 rounded-lg bg-gray-200 px-2 py-1 text-[13px] text-gray-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 dark:bg-[#2a2a2a] dark:text-zinc-100"
                   >
                     {LANGUAGE_OPTIONS.map(({ value, label }) => (
                       <option key={value} value={value}>
@@ -126,7 +127,7 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
                     onClick={handleResetTemplate}
                     aria-label="Reset to the default template"
                     title="Reset to the default template"
-                    className="flex items-center gap-1 rounded-lg bg-gray-200 px-2.5 py-1 text-[13px] font-semibold text-gray-700 shadow-sm transition-all duration-150 hover:bg-gray-300 active:scale-95 dark:bg-[#2a2a2a] dark:text-zinc-100 dark:hover:bg-[#3a3a3a]"
+                    className="flex items-center gap-1 rounded-lg bg-gray-200 px-2 py-1 text-[13px] font-semibold text-gray-700 shadow-sm transition-all duration-150 hover:bg-gray-300 active:scale-95 dark:bg-[#2a2a2a] dark:text-zinc-100 dark:hover:bg-[#3a3a3a]"
                   >
                     <RotateCcw size={14} />
                     Reset
@@ -134,7 +135,7 @@ const Settings: React.FC<SettingsProps> = ({ setShowOptions, theme, setTheme }) 
                   <button
                     onClick={() => handleSaveTemplate(monacoInstanceRef.current, templateLanguage)}
                     aria-label="Save template"
-                    className="flex items-center gap-1 rounded-lg bg-gray-200 px-2.5 py-1 text-[13px] font-semibold text-[#22c55e] shadow-sm transition-all duration-150 hover:bg-gray-300 active:scale-95 dark:bg-[#2a2a2a] dark:hover:bg-[#3a3a3a]"
+                    className="flex items-center gap-1 rounded-lg bg-gray-200 px-2 py-1 text-[13px] font-semibold text-[#22c55e] shadow-sm transition-all duration-150 hover:bg-gray-300 active:scale-95 dark:bg-[#2a2a2a] dark:hover:bg-[#3a3a3a]"
                   >
                     <Save color="#22c55e" size={16} />
                     Save

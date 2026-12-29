@@ -371,8 +371,8 @@ const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="w-full flex items-center justify-between py-2 px-2">
-        <div className="text-black flex items-center gap-2">
-          {/* Language Selector */}
+        <div className="text-black flex items-center gap-2 max-[399px]:gap-1">
+          {/* Language Selector, as wide as its longest language */}
           <select
             disabled={!currentSlug}
             value={language}
@@ -384,7 +384,8 @@ const TopBar: React.FC<TopBarProps> = ({
                             rounded-md 
                             shadow-sm 
                             focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
-                            text-sm
+                            text-sm max-[399px]:text-[13px]
+                            min-[360px]:min-w-24 min-[400px]:min-w-[100px]
                             transition-all duration-200 py-1
                         `}
           >
@@ -417,7 +418,7 @@ const TopBar: React.FC<TopBarProps> = ({
             </option>
           </select>
 
-          {/* Font Size Selector */}
+          {/* Font Size Selector, as wide as its longest size */}
           <select
             disabled={!currentSlug}
             value={fontSize}
@@ -429,7 +430,8 @@ const TopBar: React.FC<TopBarProps> = ({
                             rounded-md 
                             shadow-sm 
                             focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500
-                            text-sm
+                            text-sm max-[399px]:text-[13px]
+                            min-w-16 max-[399px]:min-w-[62px]
                             transition-all duration-200 py-1
                         `}
           >
@@ -450,7 +452,7 @@ const TopBar: React.FC<TopBarProps> = ({
             </option>
           </select>
         </div>
-        <div className={`flex items-center gap-2 cursor-pointer`}>
+        <div className="flex items-center gap-2 cursor-pointer max-[399px]:gap-1.5">
           <Timer theme={theme} />
           <button
             disabled={!currentSlug || isFormating}
