@@ -283,14 +283,10 @@ const TopBar: React.FC<TopBarProps> = ({
                                 transition-colors
                             `}
             >
-              {isRunning ? (
-                <LoaderCircle className="animate-spin w-4 h-4" />
-              ) : (
-                <>
-                  <Play className="w-4 h-4" />
-                  <span>Run</span>
-                </>
-              )}
+              <BusyLabel isBusy={isRunning}>
+                <Play className="w-4 h-4" />
+                <span>Run</span>
+              </BusyLabel>
             </button>
 
             {showRunTooltip && (
@@ -328,14 +324,10 @@ const TopBar: React.FC<TopBarProps> = ({
                                 transition-colors
                             `}
             >
-              {isSubmitting ? (
-                <LoaderCircle className="animate-spin w-4 h-4" />
-              ) : (
-                <>
-                  <CloudUpload className="w-4 h-4" />
-                  <span>Submit</span>
-                </>
-              )}
+              <BusyLabel isBusy={isSubmitting}>
+                <CloudUpload className="w-4 h-4" />
+                <span>Submit</span>
+              </BusyLabel>
             </button>
 
             {showSubmitTooltip && (
@@ -493,6 +485,21 @@ const TopBar: React.FC<TopBarProps> = ({
   );
 };
 export default TopBar;
+
+/**
+ * Shows the icon and text of a button, or a spinner in their place while the action runs.
+ * The button keeps its size in both states.
+ */
+const BusyLabel = ({ isBusy, children }: { isBusy: boolean; children: React.ReactNode }) => (
+  <span className="relative flex items-center">
+    <span className={`flex items-center gap-1 ${isBusy ? "invisible" : ""}`}>{children}</span>
+    {isBusy && (
+      <span className="absolute inset-0 flex items-center justify-center">
+        <LoaderCircle className="animate-spin w-4 h-4" />
+      </span>
+    )}
+  </span>
+);
 
 /**
  * Returns the shortcuts in the form that the tooltips split into keys.
