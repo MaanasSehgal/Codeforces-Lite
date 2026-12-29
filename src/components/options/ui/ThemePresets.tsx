@@ -50,20 +50,24 @@ const ThemePresets: React.FC<ThemePresetsProps> = ({ onSelectPreset, currentSett
     <div className="mt-4">
       <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Theme Presets</h3>
       <div className="grid grid-cols-2 gap-2">
-        {presets.map((preset) => (
-          <button
-            key={preset.name}
-            onClick={() => handlePresetClick(preset)}
-            className={`px-3 py-2 text-sm rounded-md flex items-center justify-between ${
-              isCurrentPreset(preset)
-                ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                : "bg-gray-100 text-gray-800 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-            }`}
-          >
-            {preset.name}
-            {isCurrentPreset(preset) && <Check size={16} className="ml-1" />}
-          </button>
-        ))}
+        {presets.map((preset) => {
+          const { name } = preset;
+          const isPicked = isCurrentPreset(preset);
+          return (
+            <button
+              key={name}
+              onClick={() => handlePresetClick(preset)}
+              className={`px-3 py-2 text-sm rounded-md flex items-center justify-between ${
+                isPicked
+                  ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                  : "bg-gray-100 text-gray-800 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+              }`}
+            >
+              {name}
+              <Check size={16} className={`ml-1 ${isPicked ? "" : "invisible"}`} />
+            </button>
+          );
+        })}
       </div>
     </div>
   );
