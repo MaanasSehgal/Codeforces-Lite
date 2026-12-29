@@ -210,11 +210,11 @@ const TestCases = () => {
         <TestCaseNotAccess />
       ) : (
         <div className="w-full dark:bg-[#111111] p-4 rounded-md overflow-auto">
-          <div className="w-full flex flex-col gap-2 border-b border-gray-200 dark:border-zinc-700 text-xl text-black dark:text-white py-2 px-2">
+          <div className="w-full flex flex-col border-b border-gray-200 dark:border-zinc-700 text-xl text-black dark:text-white pt-2 pb-1 px-2">
             <h2 className="flex justify-between items-center font-[600]">
               <div className="flex items-center justify-center gap-2">
                 {isRunning ? (
-                  <LoaderCircle className="animate-spin w-4 h-4" />
+                  <LoaderCircle className="animate-spin w-5 h-5" />
                 ) : (
                   <Terminal size={20} color="#227935" />
                 )}
@@ -241,7 +241,8 @@ const TestCases = () => {
                 </button>
               </div>
             </h2>
-            {getStatusMessage()}
+            {/* Holds the space of the verdict line before a run and during it. */}
+            <div className="min-h-6">{getStatusMessage()}</div>
           </div>
 
           <FeedbackCard />
